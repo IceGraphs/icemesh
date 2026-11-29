@@ -16,6 +16,14 @@ class DataConfig(BaseModel):
     mesh_subdir: Path = "preprocessed_datasets"
     mesh_gt_subdir: Path = "preprocessed_datasets"
 
+    # Training / testing.
+    model_subdir: Path = "results/best_models"
+    checkpoint_subdir: Path = "results/checkpoints"
+    train_subdir: Path = "results/training"
+    test_subdir: Path = "results/testing"
+
+    pretrained_filename: str = ""  # In checkpoint_subdir
+
 
 class NetcdfConfig(BaseModel):
     # Stable complete-feature convention before model-specific selection
@@ -85,6 +93,37 @@ class ModelConfig(BaseModel):
     coordinate_units: str = "m"
     time_units: str = "years"
     overwrite: bool = False
+
+    seed: int = 5  # Used to set Torch, Python, and NumPy seeds.
+    model_type: str = "MGN"  # Allowed values: MGN, CNN, GCN.    # TODO(tvl) rename to network_type
+    num_layers: int = 4  # Must be positive.
+    batch_size: int = 8  # Must be positive.
+    hidden_dim: int = 56  # Must be non-negative.
+    epochs: int = 5  # Must be positive.
+    opt: str = "adam"  # Allowed values: adagrad, adam, sgd, rmsprop.
+    opt_scheduler: str = "none"  # Plateau; allowed values: cos, none, plateau, step.
+    opt_decay_step: int = 7  # patience (?)
+    opt_decay_rate: float = 0.5
+    opt_threshold: float = 1e-4
+    min_lr: float = 1e-8
+    weight_decay: float = 1e-4
+    lr: float = 1e-4
+    train_ratio: float = 0.8
+    validation_ratio: float = 0.1
+    k: int = 0  # TODO(tvl) replace by history_size
+    sigma_noise: float = 1e-3
+    encoder_depth: int = 2
+    decoder_depth: int = 2
+    processor_depth: int = 2
+    kernel: int = 2  # Must be odd (!?)
+    dropout: float = 0.1
+    device: str = "cuda"  # Allowed values: cpu, cuda
+    use_layernorm: bool = True
+    use_weighted_loss: bool = True
+    max_train_time: int = 1800  # in seconds  #TODO(tvl) rename max_training_seconds
+    train_dataset: str = ""  # describe the model characteristics
+    shuffle: bool = True
+    resume_from_weights: bool = False
 
 
 class Config(BaseModel):

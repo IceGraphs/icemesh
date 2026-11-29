@@ -17,7 +17,7 @@ def config() -> Config:
 @pytest.fixture
 def wavi_simulation() -> str:
     # A single known WAVI simulation used by the individual conversion tests.
-    return "rwnr_from_SMB0.30_gT1.00e-03__T100_traj001"
+    return "rw_lhs_from_SMB0.29_gT3.12e-03__T100_traj001"
 
 
 def delete_output(config: Config, wavi_simulation: str = ""):
