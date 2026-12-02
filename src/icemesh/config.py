@@ -6,6 +6,8 @@ from pydantic import BaseModel
 
 
 class DataConfig(BaseModel):
+    """Paths to simulation data and preprocessed meshes."""
+
     root_dir: Path = "."  # All other data paths are relative to this root directory.
     wavi_outputs_subdir: Path = "WAVI_simulations/outputs"
     wavi_checkpoints_subdir: Path = "WAVI_simulations/checkpoints"
@@ -14,6 +16,8 @@ class DataConfig(BaseModel):
 
 
 class ModelConfig(BaseModel):
+    """Timestep, history, and node-type settings for mesh datasets."""
+
     delta_time: float = 1.0  # Time delta between files used for finite-difference targets.   #TODO(tvl) rem Note: 'dt' in orig notebooks.
     history_size: int = (
         0  # Additional timesteps besides current to include in input.   #TODO(tvl) rem Note: 'k' in original notebooks.
