@@ -1,14 +1,13 @@
 """Methods for converting WAVI spinup (grid) datasets to torch mesh datasets."""
 
-
 from pathlib import Path
 import numpy as np
 import torch
 import torch.nn.functional as F
+import xarray as xr
 from scipy.spatial import Delaunay
 from torch_geometric.data import Data
 from tqdm import tqdm
-import xarray as xr
 
 # from icemesh.config import Config
 from icemesh.config import *
@@ -137,7 +136,7 @@ def _build_bundled_dataset(
         with xr.open_dataset(file_path, engine="h5netcdf", phony_dims="access") as ds:
             # Note that this dataset has unnamed dimensions and no coordinates.
             # These should be replaced by the two 2D arrays 'x' and 'y'
-            ds = ds.rename_vars({"x": "cx", "y": "cy"}) # Coordinates cannot share names with variables.
+            ds = ds.rename_vars({"x": "cx", "y": "cy"})  # Coordinates cannot share names with variables.
             ds = ds.assign_coords({"x": ds["cx"][0, :], "y": ds["cy"][:, 0]})
             dims = [d for d in ds.dims]
             ds = ds.swap_dims({dims[0]: "y", dims[1]: "x"})
@@ -147,11 +146,9 @@ def _build_bundled_dataset(
             ds = ds.assign(param_dt=(("y", "x"), np.full(ds["param_gt"].shape, model_config.delta_time)))
 
             # Convert grid to graph nodes
-            (
-                points, triangles,
-                velocity, velocity_surface, velocity_bed,
-                node_type_oh
-            ) = _grid_to_mesh(model_config, ds)
+            (points, triangles, velocity, velocity_surface, velocity_bed, node_type_oh) = _grid_to_mesh(
+                model_config, ds
+            )
 
             # Build graph connectivity
             cells = triangles.long()
@@ -159,29 +156,33 @@ def _build_bundled_dataset(
 
             # Feature assembly
             # Stack all node features into a single matrix X of shape [Num_Nodes, Num_Features]
-            feature_tensors = [
-                velocity,
-                velocity_surface,
-                velocity_bed
-            ]
+            feature_tensors = [velocity, velocity_surface, velocity_bed]
 
             # Order the variables to add to the feature tensors (for comparison with existing code).
             # TODO(tvl) replace by iterating over all da variables (?)
             vars = [
-                "h", "b", "s",
-                "dhdt", "accumulation",
+                "h",
+                "b",
+                "s",
+                "dhdt",
+                "accumulation",
                 "basal_melt",
                 "grounded_frac",
-                "av_speed", "bed_speed",
+                "av_speed",
+                "bed_speed",
                 "weertman_c",
-                "haf", "dsdh",
+                "haf",
+                "dsdh",
                 "shelf_strain",
-                "β", "βeff",
+                "β",
+                "βeff",
                 "τbed",
                 "ηav",
-                "quad_f1", "quad_f2",
+                "quad_f1",
+                "quad_f2",
                 "mask",
-                "param_gt", "param_dt"
+                "param_gt",
+                "param_dt",
             ]
             for v in vars:
                 feature_tensors.append(torch.tensor(ds[v].data.flatten()).float().unsqueeze(-1))
