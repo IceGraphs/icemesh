@@ -1,6 +1,5 @@
 """IceGraph model, with training and testing functionality."""
 
-# TODO(tvl) temp imports?
 from icemesh import Config
 
 # What notebook does (broad strokes):

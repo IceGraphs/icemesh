@@ -10,10 +10,12 @@ from icemesh import wavi_to_mesh
 
 @pytest.fixture
 def config():
+    """Load the configuration for the WAVI integration tests."""
     return Config.from_yaml("tests/wavi_to_mesh_config.yaml")
 
 
 def compare_output(test_path: Path, gt_path: Path) -> int:
+    """Return the exit code from comparing generated and reference outputs."""
     command = ["./tests/compare.sh", test_path, gt_path]
     process = subprocess.run(command, capture_output=True)
     return process.returncode

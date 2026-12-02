@@ -1,7 +1,7 @@
 """Documentation about icemesh."""
 
 import logging
-from icemesh.config import Config  # , DataConfig, ModelConfig
+from icemesh.config import Config
 from icemesh.wavi_to_mesh import read_pt_file
 from icemesh.wavi_to_mesh import wavi_to_mesh
 

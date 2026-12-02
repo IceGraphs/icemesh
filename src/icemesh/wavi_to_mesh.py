@@ -8,9 +8,8 @@ import xarray as xr
 from scipy.spatial import Delaunay
 from torch_geometric.data import Data
 from tqdm import tqdm
-
-# from icemesh.config import Config
-from icemesh.config import *
+from icemesh.config import Config
+from icemesh.config import ModelConfig
 
 
 def _grid_to_mesh(
@@ -24,9 +23,8 @@ def _grid_to_mesh(
     encodings for boundary-condition information.
 
     Args:
-        coords: 1D arrays defining the grid axes.
-        values: 2D numpy arrays of shape [H, W] representing physical fields.
-        param: 2D arrays representing per-node parameter fields.
+        model_config: Settings for optional node-type encodings.
+        ds: WAVI snapshot with grid coordinates and velocity fields.
 
     Returns:
         Tuple containing mesh geometry, flattened feature tensors, and optionally
@@ -70,8 +68,7 @@ def _grid_to_mesh(
 
 
 def _triangles_to_edges(triangles: torch.Tensor) -> torch.Tensor:
-    """Converts a list of triangles (Simplex) into a list of unique undirected edges
-    (Graph Connectivity).
+    """Extract unique undirected edges from mesh triangles.
 
     Args:
         triangles: Tensor of shape [Num_Triangles, 3] containing node indices.
@@ -288,6 +285,12 @@ def wavi_to_mesh(
     config: Config,
     wavi_simulation: str = "",
 ):
+    """Convert WAVI simulations to PyTorch Geometric datasets and save them.
+
+    Args:
+        config: Input and output paths and mesh dataset settings.
+        wavi_simulation: Name of one simulation, or an empty string to convert all simulations.
+    """
     # Get a list of valid simulation directories
     wavi_dir = config.data.root_dir / config.data.wavi_outputs_subdir
     simulations = (
@@ -318,6 +321,12 @@ def wavi_to_mesh(
 
 
 def read_pt_file(config: Config, mesh_filename: str):
+    """Load a saved mesh dataset and print its size and first sample.
+
+    Args:
+        config: Configuration containing the mesh output directory.
+        mesh_filename: File name relative to the mesh output directory, or an absolute path.
+    """
     # Load path to the saved dataset
     output_dir = config.data.root_dir / config.data.mesh_subdir
     load_path = output_dir / mesh_filename
