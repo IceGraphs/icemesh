@@ -1,17 +1,21 @@
 """A test file for wavi_to_mesh.py."""
 
-import pytest
 import subprocess
-from icemesh import Config, wavi_to_mesh, read_pt_file
 from pathlib import Path
+import pytest
+from icemesh import Config
+from icemesh import read_pt_file
+from icemesh import wavi_to_mesh
 
 
 @pytest.fixture
 def config():
+    """Load the configuration for the WAVI integration tests."""
     return Config.from_yaml("tests/wavi_to_mesh_config.yaml")
 
 
 def compare_output(test_path: Path, gt_path: Path) -> int:
+    """Return the exit code from comparing generated and reference outputs."""
     command = ["./tests/compare.sh", test_path, gt_path]
     process = subprocess.run(command, capture_output=True)
     return process.returncode
@@ -19,7 +23,6 @@ def compare_output(test_path: Path, gt_path: Path) -> int:
 
 def test_one_simulation(config):
     """Converting one simulation from WAVI to mesh."""
-    
     wavi_simulation = "rw_lhs_from_SMB0.29_gT3.12e-03__T100_traj001"
     mesh_filename = f"{wavi_simulation}.pt"
     mesh_path = config.data.root_dir / config.data.mesh_subdir / mesh_filename
@@ -43,7 +46,6 @@ def test_one_simulation(config):
 
 def test_one_simulation_node_types(config):
     """Converting one simulation from WAVI to mesh."""
-    
     config.model.use_node_types = True
 
     wavi_simulation = "rw_lhs_from_SMB0.29_gT3.12e-03__T100_traj001"
@@ -69,7 +71,6 @@ def test_one_simulation_node_types(config):
 
 def test_multi_simulation(config):
     """Converting one simulation from WAVI to mesh."""
-    
     mesh_dir = config.data.root_dir / config.data.mesh_subdir
     mesh_gt_dir = config.data.root_dir / config.data.mesh_gt_subdir
     mesh_glob = "*"
@@ -91,8 +92,7 @@ def test_multi_simulation(config):
 
 def test_read_pt_file(config):
     """Converting one simulation from WAVI to mesh."""
-    
     mesh_filename = "rw_lhs_from_SMB0.29_gT3.12e-03__T100_traj001.pt"
     mesh_path = config.data.root_dir / config.data.mesh_subdir / mesh_filename
-    
+
     read_pt_file(config, mesh_path)
