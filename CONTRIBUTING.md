@@ -33,7 +33,7 @@ The sections below outline the steps in each case.
 1. if needed, fork the repository to your own Github profile and create your own feature branch off of the latest main commit. While working on your feature branch, make sure to stay up to date with the main branch by pulling in changes, possibly from the 'upstream' repository (follow the instructions [here](https://help.github.com/articles/configuring-a-remote-for-a-fork/) and [here](https://help.github.com/articles/syncing-a-fork/));
 1. install dependencies (see the [development documentation](README.dev.md#development-install));
 1. [install the pre-commit hooks](README.dev.md#install-the-pre-commit-hooks) in your clone so lint and format fixes run before each commit. Before pushing, run `pre-commit run --all-files`, review any fixes, and commit them;
-1. make sure the existing tests still work by running ``pytest``;
+1. run `python -m pytest -m "not integration"` for the data-independent tests. See the [WAVI integration test instructions](README.dev.md#wavi-integration-tests) if you have access to the simulation data;
 1. add your own tests (if necessary);
 1. update or expand the documentation;
 
