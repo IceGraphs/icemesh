@@ -4,7 +4,7 @@
 # - https://www.python.org/dev/peps/pep-0621/
 
 [build-system]
-requires = ["setuptools>=64.0.0", "setuptools-scm", "wheel", "torch"]
+requires = ["setuptools>=64.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -23,32 +23,38 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
 ]
 dependencies = [
+    "h5netcdf",
+    "h5py",
     "ipykernel",
     "ipywidgets",
+    "numpy",
+    "pydantic",
     "pyyaml",
+    "scipy",
+    "torch==2.8.0",
+    "torch-geometric",
+    "tqdm",
+    "xarray",
 ]
 description = "Meshgraphnet based icesheet modelling"
 keywords = ["icesheet"," graph neural network"," mesh based simulation"]
 license = {file = "LICENSE"}
 name = "icemesh"
 readme = {file = "README.md", content-type = "text/markdown"}
-requires-python = ">=3.8,<3.11"
+requires-python = ">=3.10,<3.11"
 version = "0.0.1"
 
 [project.optional-dependencies]
 # To run MeshGraphNets_PyG/
 pyg = [
-    "h5py",
     "matplotlib",
     "pandas",
     "tensorflow",
 ]
 # To run Notebooks-Titus/
 titus = [
-    "h5py",
     "matplotlib",
     "seaborn",
-    "xarray",
 ]
 dev = [
     "build",  # build is not only used in publishing (below), but also in the template's test suite
@@ -78,6 +84,9 @@ ReadTheDocs = "https://icemesh.readthedocs.io"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: requires external WAVI simulation data and reference mesh outputs",
+]
 
 
 [tool.coverage.run]
@@ -88,15 +97,15 @@ command_line = "-m pytest"
 [tool.tox]
 legacy_tox_ini = """
 [tox]
-envlist = py38,py39,py310
+envlist = py310
 skip_missing_interpreters = true
 [testenv]
-commands = pytest
+commands = pytest {posargs:-m "not integration"}
 extras = dev
 """
 
 [tool.ruff]
-target-version = "py38"
+target-version = "py310"
 line-length = 120
 output-format = "concise"
 include = ["*.py", "*.pyi"]

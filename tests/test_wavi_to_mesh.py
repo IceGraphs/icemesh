@@ -7,6 +7,8 @@ from icemesh import Config
 from icemesh import read_pt_file
 from icemesh import wavi_to_mesh
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture
 def config():
