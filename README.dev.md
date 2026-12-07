@@ -45,6 +45,47 @@ python -m pip install --no-cache-dir --editable .[pyg,docs]
 
 Afterwards check that the install directory is present in the `PATH` environment variable.
 
+## Linting and formatting
+
+[Ruff](https://docs.astral.sh/ruff/) checks Python code and imports and formats Python files under `src/` and `tests/`.
+GitHub Actions runs check-only linting and formatting on every branch push and on pull requests targeting `main`.
+
+### Install the pre-commit hooks
+
+We recommend installing the hooks before making your first contribution. From the repository root, run the following
+once per clone using a Python 3.10 or newer tools environment that you intend to keep. This setup does not require
+installing `icemesh`, PyTorch, Julia, or any simulation data.
+
+```shell
+python -m pip install pre-commit
+pre-commit install --install-hooks
+pre-commit run --all-files
+```
+
+On each commit, the hooks apply safe lint fixes and formatting to staged Python files. If a hook changes a file, review
+the changes, re-stage the intended edits, and retry the commit. If Ruff reports a finding it cannot fix automatically,
+address it manually before re-staging. Run `pre-commit run --all-files` at any time to check and fix all tracked Python
+files in scope.
+
+### Run Ruff directly
+
+Ruff is included in the `dev` extra. For a lint-only setup, install just the pinned version below in a tools environment.
+
+```shell
+python -m pip install 'ruff==0.17.6'
+
+# Check only, as in CI.
+ruff check src tests
+ruff format --check src tests
+
+# Apply safe lint fixes and formatting.
+ruff check --fix src tests
+ruff format src tests
+```
+
+When upgrading Ruff, update the version in `pyproject.toml`, `.github/workflows/lint.yml`,
+`.pre-commit-config.yaml`, and the standalone install command above together.
+
 ## Running the tests
 
 There are two ways to run tests.
@@ -80,20 +121,9 @@ To see the results on the command line, run
 coverage report
 ```
 
-`coverage` can also generate output in HTML and other formats; see `coverage help` for more information.## Running linters locally
+`coverage` can also generate output in HTML and other formats; see `coverage help` for more information.
 
-For linting and sorting imports we will use [ruff](https://beta.ruff.rs/docs/). Running the linters requires an
-activated virtual environment with the development tools installed.
-
-```shell
-# linter
-ruff check .
-
-# linter with automatic fixing
-ruff check . --fix
-```
-
-To fix readability of your code style you can use [yapf](https://github.com/google/yapf).## Generating the API docs
+## Generating the API docs
 
 ```shell
 cd docs
