@@ -51,6 +51,7 @@ pyg = [
 titus = [
     "h5py",
     "matplotlib",
+    "netCDF4",
     "seaborn",
     "xarray",
 ]
