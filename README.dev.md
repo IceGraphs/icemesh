@@ -4,22 +4,24 @@ If you're looking for user documentation, go [here](README.md).
 
 ## Development install
 
-This package requires very specific dependency version, collected from specific locations.
-Specifically, torch 2.8.0+x and torch-scatter 2.1.2+pt28x
-Unfortunately, this precludes directly using one of the convenient package management systems.
-For example, we cannot directly use pip or conda to install all dependencies.
-Instead, we provide a bash script `install_torch.sh` to make installation more convenient.
+PyTorch 2.8.0 is a runtime dependency. To select a CPU or CUDA build, install the matching wheel before installing
+`icemesh`. For example, the package CI installs the CPU build with:
 
-First install Julia and Julia dependencies.
+```shell
+python -m pip install 'torch==2.8.0' --index-url https://download.pytorch.org/whl/cpu
+```
+
+For notebook workflows that also need native PyTorch Geometric extensions, `install_torch.sh` installs them from the
+matching wheel index. Building the Python package itself does not require PyTorch or those extensions.
+
+If you plan to run WAVI simulations, install Julia and its dependencies:
 
 ```shell
 # Note that this must be done outside a conda environment.
 ./install_wavi.sh
 ```
 
-Note that `install_torch.sh` installs the required versions of torch etc.
-It should be preceded by installing python 3.10 and followed by installing any other dependencies, e.g. `pip install -e .[dev]`.
-
+Use Python 3.10 for the development environment, as in package CI:
 
 ```shell
 # Create a virtual environment, e.g. with
@@ -31,28 +33,66 @@ source env/bin/activate
 # make sure to have a recent version of pip and setuptools
 python -m pip install --upgrade pip setuptools
 
-# install the specific torch dependencies.
-./install_torch.sh cpu  #CUDA options: cu126, cu128, cu129
+# Install the CPU PyTorch wheel, or use ./install_torch.sh cu126 for CUDA and native extensions.
+python -m pip install 'torch==2.8.0' --index-url https://download.pytorch.org/whl/cpu
 
-# (from the project root directory)
-# install icemesh as an editable package
-python -m pip install --no-cache-dir --editable .[pyg]
-# install development dependencies
-python -m pip install --no-cache-dir --editable .[pyg,dev]
-# install documentation dependencies only
-python -m pip install --no-cache-dir --editable .[pyg,docs]
+# Install icemesh and the development tools from the project root.
+python -m pip install --editable '.[dev]'
+# Use '.[dev,pyg]' for the PyG notebooks or '.[dev,docs]' to build the docs.
 ```
 
 Afterwards check that the install directory is present in the `PATH` environment variable.
+
+## Linting and formatting
+
+[Ruff](https://docs.astral.sh/ruff/) checks Python code and imports and formats Python files under `src/` and `tests/`.
+GitHub Actions runs check-only linting and formatting on every branch push and on pull requests targeting `main`.
+
+### Install the pre-commit hooks
+
+We recommend installing the hooks before making your first contribution. From the repository root, run the following
+once per clone using a Python 3.10 or newer tools environment that you intend to keep. This setup does not require
+installing `icemesh`, PyTorch, Julia, or any simulation data.
+
+```shell
+python -m pip install pre-commit
+pre-commit install --install-hooks
+pre-commit run --all-files
+```
+
+On each commit, the hooks apply safe lint fixes and formatting to staged Python files. If a hook changes a file, review
+the changes, re-stage the intended edits, and retry the commit. If Ruff reports a finding it cannot fix automatically,
+address it manually before re-staging. Run `pre-commit run --all-files` at any time to check and fix all tracked Python
+files in scope.
+
+### Run Ruff directly
+
+Ruff is included in the `dev` extra. For a lint-only setup, install just the pinned version below in a tools environment.
+
+```shell
+python -m pip install 'ruff==0.17.6'
+
+# Check only, as in CI.
+ruff check src tests
+ruff format --check src tests
+
+# Apply safe lint fixes and formatting.
+ruff check --fix src tests
+ruff format src tests
+```
+
+When upgrading Ruff, update the version in `pyproject.toml`, `.github/workflows/lint.yml`,
+`.pre-commit-config.yaml`, and the standalone install command above together.
 
 ## Running the tests
 
 There are two ways to run tests.
 
-The first way requires an activated virtual environment with the development tools installed:
+The first way requires an activated virtual environment with the development tools installed. To run the same
+data-independent tests as GitHub Actions:
 
 ```shell
-pytest -v
+python -m pytest -v -m "not integration"
 ```
 
 The second is to use `tox`, which can be installed separately (e.g. with `pip install tox`), i.e. not necessarily inside the virtual environment you use for installing `icemesh`, but then builds the necessary virtual environments itself by simply running:
@@ -61,8 +101,18 @@ The second is to use `tox`, which can be installed separately (e.g. with `pip in
 tox
 ```
 
-Testing with `tox` allows for keeping the testing environment separate from your development environment.
-The development environment will typically accumulate (old) packages during development that interfere with testing; this problem is avoided by testing with `tox`.
+By default, `tox` runs the data-independent tests in environments separate from your development environment.
+
+### WAVI integration tests
+
+The tests marked `integration` require the simulation data and reference mesh files specified in
+`tests/wavi_to_mesh_config.yaml`, as well as Bash for `tests/compare.sh`. Point `mesh_subdir` at a disposable output
+directory distinct from the reference directory: the tests delete and regenerate outputs there. Run the integration
+suite from the repository root on a machine with access to the data:
+
+```shell
+python -m pytest -v -m integration
+```
 
 ### Test coverage
 
@@ -70,7 +120,7 @@ In addition to just running the tests to see if they pass, they can be used for 
 In an activated virtual environment with the development tools installed, inside the package directory, run:
 
 ```shell
-coverage run
+coverage run -m pytest -m "not integration"
 ```
 
 This runs tests and stores the result in a `.coverage` file.
@@ -80,20 +130,9 @@ To see the results on the command line, run
 coverage report
 ```
 
-`coverage` can also generate output in HTML and other formats; see `coverage help` for more information.## Running linters locally
+`coverage` can also generate output in HTML and other formats; see `coverage help` for more information.
 
-For linting and sorting imports we will use [ruff](https://beta.ruff.rs/docs/). Running the linters requires an
-activated virtual environment with the development tools installed.
-
-```shell
-# linter
-ruff check .
-
-# linter with automatic fixing
-ruff check . --fix
-```
-
-To fix readability of your code style you can use [yapf](https://github.com/google/yapf).## Generating the API docs
+## Generating the API docs
 
 ```shell
 cd docs
@@ -146,7 +185,7 @@ This section describes how to make a release in 3 parts:
 
 1. Verify that the information in [`CITATION.cff`](CITATION.cff) is correct.
 1. Make sure the [version has been updated](#versioning).
-1. Run the unit tests with `pytest -v`
+1. Run the unit tests with `python -m pytest -v -m "not integration"`
 
 ### (2/3) PyPI
 

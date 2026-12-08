@@ -2,9 +2,10 @@
 
 import logging
 from icemesh.config import Config
-from icemesh.wavi_to_mesh import wavi_to_mesh, read_netcdf_file
+from icemesh.wavi_to_mesh import read_pt_file
+from icemesh.wavi_to_mesh import wavi_to_mesh
 
-__all__ = ["Config", "wavi_to_mesh", "read_netcdf_file"]
+__all__ = ["Config", "wavi_to_mesh", "read_pt_file"]
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 
