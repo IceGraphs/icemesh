@@ -32,7 +32,7 @@ conda create -n icemesh
 conda activate icemesh
 conda install python=3.10 ipykernel ipywidgets
 ./install_torch.sh cpu   # May replace 'cpu' by CUDA option: 'cu126', 'cu128', 'cu129'
-python -m pip install .[titus,dev]
+python -m pip install .[dev]
 ```
 
 ## Documentation

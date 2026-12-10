@@ -11,7 +11,8 @@ build-backend = "setuptools.build_meta"
 authors = [
     {name = "Claire Donnelly", email = "c.donnelly@esciencecenter.nl"},
     {name = "Meiert W. Grootes", email = "m.grootes@esciencecenter.nl"},
-    {name = "Thijs van Lankveld", email = "t.vanlankveld@esciencecenter.nl"}
+    {name = "Thijs van Lankveld", email = "t.vanlankveld@esciencecenter.nl"},
+    {name = "Titus Top", email = "titus.top@kuleuven.be"}
 ]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
@@ -27,10 +28,13 @@ dependencies = [
     "h5py",
     "ipykernel",
     "ipywidgets",
+    "matplotlib",
+    "netCDF4",
     "numpy",
     "pydantic",
     "pyyaml",
     "scipy",
+    "seaborn",
     "torch==2.8.0",
     "torch-geometric",
     "tqdm",
@@ -50,12 +54,6 @@ pyg = [
     "matplotlib",
     "pandas",
     "tensorflow",
-]
-# To run Notebooks-Titus/
-titus = [
-    "matplotlib",
-    "netCDF4",
-    "seaborn",
 ]
 dev = [
     "build",  # build is not only used in publishing (below), but also in the template's test suite
