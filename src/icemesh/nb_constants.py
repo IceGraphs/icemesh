@@ -29,7 +29,34 @@ HAF_IDX = 7  # height above flotation [m]
 STATE_CHANNELS = [U_IDX, V_IDX, H_IDX]  # state advanced by the model (also the target channels)
 FORCING_CHANNELS = [SMB_IDX, MELT_IDX]  # prescribed forcing, inserted during rollouts
 
+#######################
+# Kori-ULB constants. #
+#######################
+
 # Kori-ULB physical constants (par.rho, par.rhow) and sea level
 RHO_ICE = 917.0  # ice density [kg/m3]
 RHO_OCEAN = 1027.0  # ocean water density [kg/m3]
 SEA_LEVEL = 0.0  # sea level [m]
+
+#########################
+# Basal melt constants. #
+#########################
+
+# Basal-melt input of the model (args.melt_input)
+MELT_INPUT_CODES = {"forcing": 0, "field": 1}
+
+# Older name of an input mode, still accepted in settings and checkpoints
+MELT_INPUT_ALIASES = {"parameter": "forcing"}
+
+# Input per node (data.melt_input_code): the melt forcing itself, or the
+# field of one implemented melt law
+MELT_LAW_CODES = {"forcing": 0, "mismip": 1, "quadratic_tdeep": 2}
+
+# Ocean profile of the quadratic T_deep law: Kori-ULB values of
+# KoriULB_tdeep_seeds.m. A file can override them with ocean_profile_json.
+DEFAULT_OCEAN_PROFILE = {
+    "surface_temperature": -1.9,  # ocean temperature at sea level [degC]
+    "surface_salinity": 33.8,  # salinity at sea level [psu]
+    "salinity_increase": 0.9,  # salinity increase from sea level to profile_depth [psu]
+    "profile_depth": 720.0,  # depth below which T = T_deep and S is constant [m]
+}
