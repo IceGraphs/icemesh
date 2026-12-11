@@ -78,7 +78,7 @@ ReadTheDocs = "https://icemesh.readthedocs.io"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-    "integration: requires external WAVI simulation data and reference mesh outputs",
+    "integration: requires external WAVI / KORI simulation data and reference mesh outputs",
 ]
 
 
