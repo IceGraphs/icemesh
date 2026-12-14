@@ -38,7 +38,7 @@ import time
 from pathlib import Path
 import numpy as np
 import torch
-from torch_geometric.data import DataLoader
+from torch_geometric.loader import DataLoader
 from tqdm import tqdm
 from icemesh.nb_checkpoints import checkpoint_name
 from icemesh.nb_constants import STATE_CHANNELS
