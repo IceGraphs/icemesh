@@ -1,14 +1,14 @@
-"""## 2. Configuration.
+"""Configuration.
 
-All settings are defined in the next cell. No other cell needs to be changed.
+All settings are defined in this module. No other file needs to be changed.
 
 **Paths.** `DATASET_DIR` contains the trajectory files: in training mode all trajectories (split according to `SPLIT`), in test mode only the trajectories to test. Checkpoints and their metadata files are written to and read from `MODEL_DIR`. Training curves and test results are written below `TRAINING_RESULTS_DIR` and `TESTING_RESULTS_DIR`.
 
 **Run mode.** `"train"` loads the training, validation and test splits, computes the normalization statistics from the training split and trains a model. `"test"` tests every selected file in `DATASET_DIR` without a split; the normalization statistics of each tested checkpoint are read from its metadata file.
 
-**File selection.** `DATASET_PATTERN` is a file-name filter (fnmatch, `*` is appended; empty: all `.nc` files). Only the selected files are used. All selected files must be in the `trajectory_sequence` format. Two properties are not set here but read from the files: the time step `dt` (`snapshot_interval_years`, section 4.3) and the basal-melt parameterizations (section 4.2).
+**File selection.** `DATASET_PATTERN` is a file-name filter (fnmatch, `*` is appended; empty: all `.nc` files). Only the selected files are used. All selected files must be in the `trajectory_sequence` format. Two properties are not set here but read from the files: the time step `dt` (`snapshot_interval_years`, `dataset_time_step`) and the basal-melt parameterizations (`configure_parameterizations`).
 
-**Data split** (training mode only). The split is made per trajectory file, in one of two modes. The introduction (*Data split*) explains both in detail.
+**Data split** (training mode only). The split is made per trajectory file, in one of two modes. `split_data` (`nb_trajectory_files`) describes both in detail.
 
 | Setting | Meaning |
 |---|---|
@@ -31,13 +31,13 @@ The split of a training run is stored in its metadata file (`data_split` in `arg
 | `sigma_noise` | standard deviation of the training noise on `u`, `v`, `h`, as a fraction of a typical one-step change |
 | `output_weights` | relative weights of `u`, `v` and `h` in the data and rollout loss, scaled to a mean of 1 |
 | `velocity_target` | `"tendency"`: the model predicts `du/dt`, `dv/dt`, `dh/dt`; `"state"`: it predicts `u`, `v` at `t+1` and `dh/dt` |
-| `melt_input` | basal-melt input in channel 6: `"forcing"` (the melt forcing as stored, for example `T_deep`; the model learns the melt law implicitly) or `"field"` (melt field computed by an implemented law, section 3.4). The older name `"parameter"` means `"forcing"`. |
+| `melt_input` | basal-melt input in channel 6: `"forcing"` (the melt forcing as stored, for example `T_deep`; the model learns the melt law implicitly) or `"field"` (melt field computed by an implemented law, `nb_basal_melt`). The older name `"parameter"` means `"forcing"`. |
 | `use_node_type`, `num_node_types` | whether the node-type one-hot channels are given to the model, and how many there are in the data |
-| `model_name` | file name of the checkpoint; empty: automatic name from the main settings (see section 3.10) |
+| `model_name` | file name of the checkpoint; empty: automatic name from the main settings (see `make_model_name` in `nb_checkpoints`) |
 
 **Checkpoints to test.** `SINGLE_STEP_MODELS` and `ROLLOUT_MODELS` map a label to a checkpoint file in `MODEL_DIR`. The label names the model inside the result file.
 
-**Evaluation.** `EVALUATION["reference_dir"]` is the folder of the regular reference files of irregular test files (`None`: the folder of the test file; see the introduction, *Irregular test meshes*). `EVALUATION["grounding_line_band"]` is the half-width in metres of the grounding-line zone used for the errors per region.
+**Evaluation.** `EVALUATION["reference_dir"]` is the folder of the regular reference files of irregular test files (`None`: the folder of the test file; see `nb_testing`, *Evaluation at the original regular nodes*). `EVALUATION["grounding_line_band"]` is the half-width in metres of the grounding-line zone used for the errors per region.
 """
 
 from pathlib import Path
@@ -63,7 +63,7 @@ TESTING_RESULTS_DIR = ROOT_DIR / "results" / "testing"
 RUN_MODE = "train"
 
 # -----------------------------------------------------------------------------
-# File selection and data split (training mode; section 2 and introduction, "Data split")
+# File selection and data split (training mode only)
 # -----------------------------------------------------------------------------
 DATASET_PATTERN = (
     "koriulb_2km_dt1_"  # file-name filter (fnmatch, "*" is appended); "": all .nc files
@@ -127,7 +127,7 @@ CONFIG = {
     # Input features
     "use_node_type": True,  # give the node-type one-hot channels to the model
     "num_node_types": 4,  # number of node-type channels in the data
-    "melt_input": "field",  # "forcing": channel 6 as stored (melt law learned implicitly); "field": melt field of an implemented law (section 3.4)
+    "melt_input": "field",  # "forcing": channel 6 as stored (melt law learned implicitly); "field": melt field of an implemented law (`nb_basal_melt`)
     # Run and checkpoint
     "device": "cuda",  # falls back to the CPU when CUDA is not available
     "model_name": "tendency_shortt_3ep",  # checkpoint file name; empty: automatic name (make_model_name)
@@ -150,7 +150,7 @@ ROLLOUT_MODELS = {
 }
 
 # -----------------------------------------------------------------------------
-# Evaluation settings (section 6)
+# Evaluation settings (Testing section of the notebook)
 # -----------------------------------------------------------------------------
 EVALUATION = {
     "reference_dir": None,  # folder of the regular reference files of irregular test files; None: folder of the test file
