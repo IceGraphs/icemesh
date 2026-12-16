@@ -74,7 +74,9 @@ def prepare_args(config):
     args = objectview(dict(config))
 
     if args.model_type not in ("MGN", "CNN"):
-        raise ValueError(f"model_type must be 'MGN' or 'CNN', received {args.model_type!r}")
+        raise ValueError(
+            f"model_type must be 'MGN' or 'CNN', received {args.model_type!r}"
+        )
 
     if args.past_steps < 0:
         raise ValueError("past_steps must be non-negative")

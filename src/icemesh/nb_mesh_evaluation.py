@@ -32,13 +32,19 @@ def barycentric_interpolate(node_values, vertex_index, barycentric_weights):
         squeeze_output = True
 
     if node_values.ndim != 2:
-        raise ValueError("node_values must have shape [num_nodes] or [num_nodes, num_features]")
+        raise ValueError(
+            "node_values must have shape [num_nodes] or [num_nodes, num_features]"
+        )
 
     vertex_index = vertex_index.to(node_values.device)
-    barycentric_weights = barycentric_weights.to(device=node_values.device, dtype=node_values.dtype)
+    barycentric_weights = barycentric_weights.to(
+        device=node_values.device, dtype=node_values.dtype
+    )
 
     # Weighted sum over the three surrounding nodes
-    interpolated_values = (node_values[vertex_index] * barycentric_weights.unsqueeze(-1)).sum(dim=1)
+    interpolated_values = (
+        node_values[vertex_index] * barycentric_weights.unsqueeze(-1)
+    ).sum(dim=1)
 
     return interpolated_values.squeeze(-1) if squeeze_output else interpolated_values
 
@@ -59,7 +65,9 @@ def barycentric_interpolate_time_series(node_values, vertex_index, barycentric_w
     node_values = node_values.detach().cpu()
 
     if node_values.ndim != 3:
-        raise ValueError(f"Expected node_values with shape [T, N, F], received {tuple(node_values.shape)}")
+        raise ValueError(
+            f"Expected node_values with shape [T, N, F], received {tuple(node_values.shape)}"
+        )
 
     vertex_index = vertex_index.detach().cpu().long()
     barycentric_weights = barycentric_weights.detach().cpu().to(dtype=node_values.dtype)
@@ -129,7 +137,9 @@ def area_weighted_errors_over_points(prediction, target, point_area_weights):
     target = target.detach().cpu().double()
 
     if prediction.shape != target.shape:
-        raise ValueError(f"Prediction and target shapes differ: {tuple(prediction.shape)} versus {tuple(target.shape)}")
+        raise ValueError(
+            f"Prediction and target shapes differ: {tuple(prediction.shape)} versus {tuple(target.shape)}"
+        )
 
     if prediction.ndim != 3:
         raise ValueError("Expected prediction and target with shape [T, P, F]")
@@ -137,10 +147,14 @@ def area_weighted_errors_over_points(prediction, target, point_area_weights):
     point_area_weights = point_area_weights.detach().cpu().double()
 
     if point_area_weights.numel() != prediction.shape[1]:
-        raise ValueError(f"Expected {prediction.shape[1]} point weights, received {point_area_weights.numel()}")
+        raise ValueError(
+            f"Expected {prediction.shape[1]} point weights, received {point_area_weights.numel()}"
+        )
 
     # Normalized weights, broadcast over time and features
-    normalized_weights = (point_area_weights / point_area_weights.sum()).reshape(1, -1, 1)
+    normalized_weights = (point_area_weights / point_area_weights.sum()).reshape(
+        1, -1, 1
+    )
 
     difference = prediction - target
     squared_error = difference.square()
@@ -165,7 +179,9 @@ def thickness_above_flotation(bed, h):
 
     Used by: integrated_ice_quantities.
     """
-    return torch.clamp(h - torch.clamp(SEA_LEVEL - bed, min=0.0) * RHO_OCEAN / RHO_ICE, min=0.0)
+    return torch.clamp(
+        h - torch.clamp(SEA_LEVEL - bed, min=0.0) * RHO_OCEAN / RHO_ICE, min=0.0
+    )
 
 
 def centreline_grounding_line(h, bed, points, tolerance=1.0):
@@ -193,7 +209,9 @@ def centreline_grounding_line(h, bed, points, tolerance=1.0):
     line_index = line_index[torch.argsort(points[line_index, 0])]
     x_line = points[line_index, 0]
 
-    haf = height_above_flotation(bed[:, line_index].double(), h[:, line_index].double())  # [T, L]
+    haf = height_above_flotation(
+        bed[:, line_index].double(), h[:, line_index].double()
+    )  # [T, L]
     positions = torch.full((haf.shape[0],), float("nan"), dtype=torch.float64)
 
     for t in range(haf.shape[0]):
@@ -233,7 +251,9 @@ def integrated_ice_quantities(h, bed, points, point_area_weights):
     grounded = height_above_flotation(bed, h) > 0
 
     return {
-        "volume_above_flotation": (thickness_above_flotation(bed, h) * weights).sum(dim=-1),
+        "volume_above_flotation": (thickness_above_flotation(bed, h) * weights).sum(
+            dim=-1
+        ),
         "grounded_area": (grounded.double() * weights).sum(dim=-1),
         "grounding_line_x": centreline_grounding_line(h, bed, points),
     }
@@ -258,8 +278,13 @@ def evaluation_region_masks(h, bed, points, band):
     Used by: evaluate_single_step_trajectory, evaluate_rollout_trajectory.
     """
     points_numpy = points.detach().cpu().double().numpy()
-    grounded = (height_above_flotation(bed.detach().cpu().double(), h.detach().cpu().double()) > 0).numpy()
-    masks = np.zeros((grounded.shape[0], len(EVALUATION_REGIONS), grounded.shape[1]), dtype=bool)
+    grounded = (
+        height_above_flotation(bed.detach().cpu().double(), h.detach().cpu().double())
+        > 0
+    ).numpy()
+    masks = np.zeros(
+        (grounded.shape[0], len(EVALUATION_REGIONS), grounded.shape[1]), dtype=bool
+    )
 
     for t in range(grounded.shape[0]):
         g = grounded[t]
@@ -295,17 +320,23 @@ def area_weighted_region_errors(prediction, target, point_area_weights, region_m
     Used by: evaluation_metrics.
     """
     difference = prediction.detach().cpu().double() - target.detach().cpu().double()
-    weights = region_masks.double() * point_area_weights.detach().cpu().double()  # [T, R, P]
+    weights = (
+        region_masks.double() * point_area_weights.detach().cpu().double()
+    )  # [T, R, P]
     total = weights.sum(dim=-1, keepdim=True)  # [T, R, 1]
     total = torch.where(total > 0, total, torch.full_like(total, float("nan")))
 
-    rmse = torch.sqrt(torch.einsum("trp,tpf->trf", weights, difference.square()) / total)
+    rmse = torch.sqrt(
+        torch.einsum("trp,tpf->trf", weights, difference.square()) / total
+    )
     mae = torch.einsum("trp,tpf->trf", weights, difference.abs()) / total
 
     return rmse, mae
 
 
-def evaluation_metrics(prediction, target, bed, points, point_area_weights, region_masks):
+def evaluation_metrics(
+    prediction, target, bed, points, point_area_weights, region_masks
+):
     """Compute the comparison metrics of predicted states against the true states at the reference nodes.
 
     These include: area-weighted RMSE and MAE of u, v, h over
@@ -331,15 +362,21 @@ def evaluation_metrics(prediction, target, bed, points, point_area_weights, regi
     prediction = prediction.detach().cpu().double()
     target = target.detach().cpu().double()
 
-    _, _, rmse, mae = area_weighted_errors_over_points(prediction, target, point_area_weights)
-    rmse_region, mae_region = area_weighted_region_errors(prediction, target, point_area_weights, region_masks)
+    _, _, rmse, mae = area_weighted_errors_over_points(
+        prediction, target, point_area_weights
+    )
+    rmse_region, mae_region = area_weighted_region_errors(
+        prediction, target, point_area_weights, region_masks
+    )
 
     return {
         "rmse_x_area_interp": rmse,
         "mae_x_area_interp": mae,
         "rmse_x_region": rmse_region,
         "mae_x_region": mae_region,
-        **integrated_ice_quantities(prediction[..., H_IDX], bed, points, point_area_weights),
+        **integrated_ice_quantities(
+            prediction[..., H_IDX], bed, points, point_area_weights
+        ),
     }
 
 

@@ -55,7 +55,9 @@ MAX_FILENAME_LENGTH = 255
 # the same value in every trained model, dev records the training hardware and
 # sch the scheduler type, so they do not distinguish the compared runs
 UNIMPORTANT_NAME_KEYS = ("sch", "dr", "wd", "ot", "sh", "dev")
-UNIMPORTANT_NAME_PATTERN = re.compile(r"_(?:" + "|".join(UNIMPORTANT_NAME_KEYS) + r")[^_]*")
+UNIMPORTANT_NAME_PATTERN = re.compile(
+    r"_(?:" + "|".join(UNIMPORTANT_NAME_KEYS) + r")[^_]*"
+)
 
 
 def shorten_model_identifier(model_identifier):
@@ -113,8 +115,14 @@ def save_results_to_netcdf(results, output_path, result_type, compression_level=
     for variable_name, value in _flatten_dictionary(results).items():
         if torch.is_tensor(value) or isinstance(value, np.ndarray):
             # Tensors and arrays become variables with one dimension name per axis
-            array = value.detach().cpu().numpy() if torch.is_tensor(value) else np.asarray(value)
-            dimensions = tuple(f"{variable_name}_dim_{axis}" for axis in range(array.ndim))
+            array = (
+                value.detach().cpu().numpy()
+                if torch.is_tensor(value)
+                else np.asarray(value)
+            )
+            dimensions = tuple(
+                f"{variable_name}_dim_{axis}" for axis in range(array.ndim)
+            )
             data_variables[variable_name] = (dimensions, array)
 
         elif isinstance(value, str):

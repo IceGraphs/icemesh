@@ -43,7 +43,9 @@ from icemesh.nb_testing import prepare_model_for_inference
 from icemesh.nb_trajectory_files import load_trajectory_for_model
 
 
-def evaluate_single_step_trajectory(trajectory_path, run_name, context, evaluation=None):
+def evaluate_single_step_trajectory(
+    trajectory_path, run_name, context, evaluation=None
+):
     """Evaluate a single step trajectory.
 
     Evaluate one model on every sample of a test trajectory with one-step
@@ -72,7 +74,9 @@ def evaluate_single_step_trajectory(trajectory_path, run_name, context, evaluati
     velocity_target = velocity_target_mode(context["args"])
 
     # Test samples with the history length and settings of the checkpoint
-    test_dataset, _ = load_trajectory_for_model(trajectory_path, context["past_steps"], context["args"])
+    test_dataset, _ = load_trajectory_for_model(
+        trajectory_path, context["past_steps"], context["args"]
+    )
 
     if len(test_dataset) == 0:
         raise ValueError(f"Test trajectory {trajectory_path.name} is empty")
@@ -81,7 +85,11 @@ def evaluate_single_step_trajectory(trajectory_path, run_name, context, evaluati
 
     # Ground truth at the original regular nodes
     reference = load_reference_trajectory(
-        trajectory_path, test_dataset, context["past_steps"], context["args"], evaluation.get("reference_dir")
+        trajectory_path,
+        test_dataset,
+        context["past_steps"],
+        context["args"],
+        evaluation.get("reference_dir"),
     )
 
     if reference["y"].shape[0] != len(test_dataset):
@@ -95,21 +103,32 @@ def evaluate_single_step_trajectory(trajectory_path, run_name, context, evaluati
 
     # Ground truth on the model mesh
     gt_y = torch.stack([sample.y.cpu() for sample in test_dataset], dim=0)  # [T, N, 3]
-    gt_x = torch.stack([sample.x[:, -1, :].cpu() for sample in test_dataset], dim=0)  # [T, N, F]
-    gt_x_next = torch.stack([sample.future_states[:, 0, :].cpu() for sample in test_dataset], dim=0)  # [T, N, 3]
+    gt_x = torch.stack(
+        [sample.x[:, -1, :].cpu() for sample in test_dataset], dim=0
+    )  # [T, N, F]
+    gt_x_next = torch.stack(
+        [sample.future_states[:, 0, :].cpu() for sample in test_dataset], dim=0
+    )  # [T, N, 3]
 
     # Static mesh of the trajectory and the evaluation map to the original regular nodes
     mesh_pos = test_dataset[0].mesh_pos.detach().cpu()
     face = face_to_triangle_matrix(test_dataset[0].face)
 
-    evaluation_map = evaluation_reference_map(mesh_pos=mesh_pos, face=face, reference=reference)
+    evaluation_map = evaluation_reference_map(
+        mesh_pos=mesh_pos, face=face, reference=reference
+    )
     vertex_index = evaluation_map["vertex_index"]
     barycentric_weights = evaluation_map["barycentric_weights"]
     point_area_weights = evaluation_map["point_area_weights"]
 
     results = {
         "mesh": {"mesh_pos": mesh_pos, "face": face},
-        "gt": {"y": gt_y, "x": gt_x, "gt_x_next": gt_x_next, "trajectory_name": trajectory_path.name},
+        "gt": {
+            "y": gt_y,
+            "x": gt_x,
+            "gt_x_next": gt_x_next,
+            "trajectory_name": trajectory_path.name,
+        },
         **evaluation_map_results(evaluation_map, reference),
     }
 
@@ -122,16 +141,30 @@ def evaluate_single_step_trajectory(trajectory_path, run_name, context, evaluati
         warmup_data = next(iter(test_loader)).to(device)
 
         for _ in range(5):
-            warmup_y = unnormalize(predict(model, warmup_data, stats), stats["mean_y"], stats["std_y"])
-            _ = next_state_from_prediction(warmup_data.x[:, -1, :3], warmup_y[:, :3], dt, velocity_target)
+            warmup_y = unnormalize(
+                predict(model, warmup_data, stats), stats["mean_y"], stats["std_y"]
+            )
+            _ = next_state_from_prediction(
+                warmup_data.x[:, -1, :3], warmup_y[:, :3], dt, velocity_target
+            )
 
         if device.type == "cuda":
             torch.cuda.synchronize()
 
-    predicted_y_normalized, predicted_y, predicted_next_states, runtimes = [], [], [], []
+    predicted_y_normalized, predicted_y, predicted_next_states, runtimes = (
+        [],
+        [],
+        [],
+        [],
+    )
 
     with torch.no_grad():
-        for data in tqdm(test_loader, desc=f"Testing ({run_name}) - {trajectory_path.name}", unit="step", leave=False):
+        for data in tqdm(
+            test_loader,
+            desc=f"Testing ({run_name}) - {trajectory_path.name}",
+            unit="step",
+            leave=False,
+        ):
             data = data.to(device)
 
             if device.type == "cuda":
@@ -142,12 +175,16 @@ def evaluate_single_step_trajectory(trajectory_path, run_name, context, evaluati
             # Prediction, unnormalization and state update are timed together
             y_hat_norm = predict(model, data, stats)
             y_hat = unnormalize(y_hat_norm, stats["mean_y"], stats["std_y"])
-            x_hat = next_state_from_prediction(data.x[:, -1, :3], y_hat[:, :3], dt, velocity_target)
+            x_hat = next_state_from_prediction(
+                data.x[:, -1, :3], y_hat[:, :3], dt, velocity_target
+            )
 
             if device.type == "cuda":
                 torch.cuda.synchronize()
 
-            runtimes.append(torch.tensor(time.perf_counter() - start_time, dtype=torch.float64))
+            runtimes.append(
+                torch.tensor(time.perf_counter() - start_time, dtype=torch.float64)
+            )
 
             predicted_y_normalized.append(y_hat_norm.detach().cpu())
             predicted_y.append(y_hat.detach().cpu())
@@ -164,58 +201,98 @@ def evaluate_single_step_trajectory(trajectory_path, run_name, context, evaluati
     x_hat_norm = normalize(x_hat, stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3])
 
     # Predictions at the original regular nodes
-    y_hat_interp = barycentric_interpolate_time_series(y_hat, vertex_index, barycentric_weights)
-    x_hat_interp = barycentric_interpolate_time_series(x_hat, vertex_index, barycentric_weights)
+    y_hat_interp = barycentric_interpolate_time_series(
+        y_hat, vertex_index, barycentric_weights
+    )
+    x_hat_interp = barycentric_interpolate_time_series(
+        x_hat, vertex_index, barycentric_weights
+    )
 
     # The ground truth exists exactly at the original regular nodes
     gt_y_interp = reference["y"][:, :, :3].to(dtype=y_hat_interp.dtype)
-    gt_x_next_interp = reference["future_states"][:, :, 0, :3].to(dtype=x_hat_interp.dtype)
+    gt_x_next_interp = reference["future_states"][:, :, 0, :3].to(
+        dtype=x_hat_interp.dtype
+    )
 
     # Normalization after interpolation (equivalent, because normalization is affine)
     y_hat_norm_interp = normalize(y_hat_interp, stats_cpu["mean_y"], stats_cpu["std_y"])
     y_norm_interp = normalize(gt_y_interp, stats_cpu["mean_y"], stats_cpu["std_y"])
-    x_hat_norm_interp = normalize(x_hat_interp, stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3])
-    gt_x_next_norm_interp = normalize(gt_x_next_interp, stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3])
+    x_hat_norm_interp = normalize(
+        x_hat_interp, stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3]
+    )
+    gt_x_next_norm_interp = normalize(
+        gt_x_next_interp, stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3]
+    )
 
     # Pointwise and area-weighted errors: normalized y, normalized and physical next state
-    se_y_norm_interp, ae_y_norm_interp, rmse_y_norm_area_interp, mae_y_norm_area_interp = (
-        area_weighted_errors_over_points(y_hat_norm_interp, y_norm_interp, point_area_weights)
+    (
+        se_y_norm_interp,
+        ae_y_norm_interp,
+        rmse_y_norm_area_interp,
+        mae_y_norm_area_interp,
+    ) = area_weighted_errors_over_points(
+        y_hat_norm_interp, y_norm_interp, point_area_weights
     )
-    se_x_norm_interp, ae_x_norm_interp, rmse_x_norm_area_interp, mae_x_norm_area_interp = (
-        area_weighted_errors_over_points(x_hat_norm_interp, gt_x_next_norm_interp, point_area_weights)
+    (
+        se_x_norm_interp,
+        ae_x_norm_interp,
+        rmse_x_norm_area_interp,
+        mae_x_norm_area_interp,
+    ) = area_weighted_errors_over_points(
+        x_hat_norm_interp, gt_x_next_norm_interp, point_area_weights
     )
-    se_x_interp, ae_x_interp, rmse_x_area_interp, mae_x_area_interp = area_weighted_errors_over_points(
-        x_hat_interp, gt_x_next_interp, point_area_weights
+    se_x_interp, ae_x_interp, rmse_x_area_interp, mae_x_area_interp = (
+        area_weighted_errors_over_points(
+            x_hat_interp, gt_x_next_interp, point_area_weights
+        )
     )
 
     # Regions and integrated quantities from the true next state at the regular nodes
     reference_bed = reference["x"][:, :, -1, BED_IDX].double()
     reference_next = gt_x_next_interp.double()
     region_masks = evaluation_region_masks(
-        reference_next[..., H_IDX], reference_bed, reference["mesh_pos"], evaluation.get("grounding_line_band", 10.0e3)
+        reference_next[..., H_IDX],
+        reference_bed,
+        reference["mesh_pos"],
+        evaluation.get("grounding_line_band", 10.0e3),
     )
 
     def metrics(prediction_interp):
         return evaluation_metrics(
-            prediction_interp, reference_next, reference_bed, reference["mesh_pos"], point_area_weights, region_masks
+            prediction_interp,
+            reference_next,
+            reference_bed,
+            reference["mesh_pos"],
+            point_area_weights,
+            region_masks,
         )
 
     def interpolate(node_values):
-        return barycentric_interpolate_time_series(node_values, vertex_index, barycentric_weights)
+        return barycentric_interpolate_time_series(
+            node_values, vertex_index, barycentric_weights
+        )
 
     # Model-free comparisons, computed on the model mesh and interpolated like the predictions:
     # interpolation floor (true next state), persistence (current state) and constant tendency
     x_now = gt_x[:, :, :3]
     x_previous = torch.empty_like(x_now)
     x_previous[1:] = x_now[:-1]
-    x_previous[0] = test_dataset[0].x[:, -2, :3] if test_dataset[0].x.shape[1] > 1 else x_now[0]
+    x_previous[0] = (
+        test_dataset[0].x[:, -2, :3] if test_dataset[0].x.shape[1] > 1 else x_now[0]
+    )
 
     results["reference"] = reference_quantities(
-        reference_next, reference_bed, reference["mesh_pos"], point_area_weights, region_masks
+        reference_next,
+        reference_bed,
+        reference["mesh_pos"],
+        point_area_weights,
+        region_masks,
     )
     results["interpolation_floor"] = metrics(interpolate(gt_x_next))
     results["persistence"] = metrics(interpolate(x_now))
-    results["constant_tendency"] = metrics(interpolate(constant_tendency_states(x_now, x_previous)))
+    results["constant_tendency"] = metrics(
+        interpolate(constant_tendency_states(x_now, x_previous))
+    )
 
     model_metrics = metrics(x_hat_interp)
 
@@ -295,7 +372,9 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     mean_state_x, std_state_x = stats["mean_x"][:3], stats["std_x"][:3]
 
     # Test samples with the history length and settings of the checkpoint
-    samples, _ = load_trajectory_for_model(trajectory_path, context["past_steps"], context["args"])
+    samples, _ = load_trajectory_for_model(
+        trajectory_path, context["past_steps"], context["args"]
+    )
     samples = list(samples)
     timesteps = len(samples)
 
@@ -307,7 +386,11 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
 
     # Ground truth at the original regular nodes
     reference = load_reference_trajectory(
-        trajectory_path, samples, context["past_steps"], context["args"], evaluation.get("reference_dir")
+        trajectory_path,
+        samples,
+        context["past_steps"],
+        context["args"],
+        evaluation.get("reference_dir"),
     )
 
     # The rollout requires a fixed node correspondence through time
@@ -328,19 +411,25 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     mesh_pos = first_sample.mesh_pos.detach().cpu()
 
     # Evaluation map to the original regular nodes, on the compute device
-    evaluation_map = evaluation_reference_map(mesh_pos=mesh_pos, face=face, reference=reference)
+    evaluation_map = evaluation_reference_map(
+        mesh_pos=mesh_pos, face=face, reference=reference
+    )
     vertex_index = evaluation_map["vertex_index"].to(device)
     barycentric_weights = evaluation_map["barycentric_weights"].to(device)
     point_area_weights = evaluation_map["point_area_weights"].to(device)
 
     print(f"Original reference nodes: {evaluation_map['num_points']}")
-    print(f"Reference nodes requiring boundary fallback: {int(evaluation_map['outside_mask'].sum())}")
+    print(
+        f"Reference nodes requiring boundary fallback: {int(evaluation_map['outside_mask'].sum())}"
+    )
 
     def interpolate(node_values):
         return barycentric_interpolate(node_values, vertex_index, barycentric_weights)
 
     # Area of every model-mesh node, for the mass-balance residual
-    node_area_weights = calculate_nodal_area_weights(mesh_pos=mesh_pos, face=face).to(device)
+    node_area_weights = calculate_nodal_area_weights(mesh_pos=mesh_pos, face=face).to(
+        device
+    )
 
     # The rollout starts from the true input history of the first sample
     rollout_x = first_sample.x.clone().to(device)
@@ -358,14 +447,23 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
         warmup_data = first_sample.clone().to(device)
 
         for _ in range(5):
-            y_warm = unnormalize(predict(model, warmup_data, stats), stats["mean_y"], stats["std_y"])
-            _ = next_state_from_prediction(warmup_data.x[:, -1, :3], y_warm[:, :3], dt, velocity_target)
+            y_warm = unnormalize(
+                predict(model, warmup_data, stats), stats["mean_y"], stats["std_y"]
+            )
+            _ = next_state_from_prediction(
+                warmup_data.x[:, -1, :3], y_warm[:, :3], dt, velocity_target
+            )
 
         if device.type == "cuda":
             torch.cuda.synchronize()
 
     with torch.no_grad():
-        for timestep in tqdm(range(timesteps - 1), desc=f"Testing - {trajectory_name}", unit="step", leave=False):
+        for timestep in tqdm(
+            range(timesteps - 1),
+            desc=f"Testing - {trajectory_name}",
+            unit="step",
+            leave=False,
+        ):
             current_sample = samples[timestep]
 
             # Mesh and melt attributes of the current sample with the predicted input history
@@ -387,7 +485,9 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
             if device.type == "cuda":
                 torch.cuda.synchronize()
 
-            records["runtime"].append(torch.tensor(time.perf_counter() - start_time, dtype=torch.float64))
+            records["runtime"].append(
+                torch.tensor(time.perf_counter() - start_time, dtype=torch.float64)
+            )
 
             # One-step targets and errors on the model mesh
             y_gt = current_sample.y.to(device)
@@ -396,14 +496,17 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
 
             se_y_norm = (y_pred_norm - y_gt_norm) ** 2
             se_x_norm = (
-                normalize(x_tp1, mean_state_x, std_state_x) - normalize(x_tp1_gt, mean_state_x, std_state_x)
+                normalize(x_tp1, mean_state_x, std_state_x)
+                - normalize(x_tp1_gt, mean_state_x, std_state_x)
             ) ** 2
             ae_y = (y_pred - y_gt).abs()
             ae_x = (x_tp1 - x_tp1_gt).abs()
 
             # Input snapshot of the next step
             future_forcing = current_sample.future_forcings[:, 0, :].to(device)
-            next_snapshot = next_input_snapshot(rollout_x[:, -1, :], x_tp1, future_forcing, rollout_data)
+            next_snapshot = next_input_snapshot(
+                rollout_x[:, -1, :], x_tp1, future_forcing, rollout_data
+            )
 
             # Grounding-line diagnostic s - h - b on the model mesh (zero on grounded ice)
             bed = next_snapshot[:, BED_IDX]
@@ -418,38 +521,60 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
             y_pred_interp = interpolate(y_pred)
             grounding_line_interp = interpolate(grounding_line)
 
-            x_tp1_gt_interp = reference["future_states"][timestep, :, 0, :3].to(device=device, dtype=x_tp1.dtype)
-            y_gt_interp = reference["y"][timestep, :, :3].to(device=device, dtype=y_pred.dtype)
+            x_tp1_gt_interp = reference["future_states"][timestep, :, 0, :3].to(
+                device=device, dtype=x_tp1.dtype
+            )
+            y_gt_interp = reference["y"][timestep, :, :3].to(
+                device=device, dtype=y_pred.dtype
+            )
 
-            reference_bed = reference["x"][timestep, :, -1, BED_IDX].to(device=device, dtype=x_tp1.dtype)
+            reference_bed = reference["x"][timestep, :, -1, BED_IDX].to(
+                device=device, dtype=x_tp1.dtype
+            )
             reference_h = x_tp1_gt_interp[:, H_IDX]
-            grounding_line_gt_interp = ice_surface(reference_bed, reference_h) - reference_h - reference_bed
+            grounding_line_gt_interp = (
+                ice_surface(reference_bed, reference_h) - reference_h - reference_bed
+            )
 
             # Normalization after interpolation (equivalent, because normalization is affine)
-            y_pred_norm_interp = normalize(y_pred_interp, stats["mean_y"], stats["std_y"])
+            y_pred_norm_interp = normalize(
+                y_pred_interp, stats["mean_y"], stats["std_y"]
+            )
             y_gt_norm_interp = normalize(y_gt_interp, stats["mean_y"], stats["std_y"])
 
             # Pointwise and area-weighted errors: physical and normalized state and target
-            x_errors = calculate_area_weighted_errors(x_tp1_interp, x_tp1_gt_interp, point_area_weights)
-            y_errors = calculate_area_weighted_errors(y_pred_interp, y_gt_interp, point_area_weights)
+            x_errors = calculate_area_weighted_errors(
+                x_tp1_interp, x_tp1_gt_interp, point_area_weights
+            )
+            y_errors = calculate_area_weighted_errors(
+                y_pred_interp, y_gt_interp, point_area_weights
+            )
             x_norm_errors = calculate_area_weighted_errors(
                 normalize(x_tp1_interp, mean_state_x, std_state_x),
                 normalize(x_tp1_gt_interp, mean_state_x, std_state_x),
                 point_area_weights,
             )
-            y_norm_errors = calculate_area_weighted_errors(y_pred_norm_interp, y_gt_norm_interp, point_area_weights)
+            y_norm_errors = calculate_area_weighted_errors(
+                y_pred_norm_interp, y_gt_norm_interp, point_area_weights
+            )
 
             # Mass-balance residual (continuity equation) of the predicted step and of the
             # true step on the model mesh, both with the stored basal melt of the step
             x_t_gt = current_sample.x[:, -1, :3].to(device)
             true_data = current_sample.clone().to(device)
-            residual = continuity_residual(rollout_data, (x_tp1[:, H_IDX] - x_t[:, H_IDX]) / dt, next_state=x_tp1)
+            residual = continuity_residual(
+                rollout_data, (x_tp1[:, H_IDX] - x_t[:, H_IDX]) / dt, next_state=x_tp1
+            )
             residual_gt = continuity_residual(
-                true_data, (x_tp1_gt[:, H_IDX] - x_t_gt[:, H_IDX]) / dt, next_state=x_tp1_gt
+                true_data,
+                (x_tp1_gt[:, H_IDX] - x_t_gt[:, H_IDX]) / dt,
+                next_state=x_tp1_gt,
             )
 
             # Shift the history and append the predicted snapshot
-            rollout_x = torch.cat([rollout_x[:, 1:, :], next_snapshot.unsqueeze(1)], dim=1)
+            rollout_x = torch.cat(
+                [rollout_x[:, 1:, :], next_snapshot.unsqueeze(1)], dim=1
+            )
 
             # Fields and errors on the model mesh
             keep("x_t_next", x_tp1)
@@ -489,9 +614,14 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
 
             # Area-weighted RMS of the mass-balance residual [m/yr]
             keep("mass_residual_rms", area_weighted_rms(residual, node_area_weights))
-            keep("mass_residual_rms_gt", area_weighted_rms(residual_gt, node_area_weights))
+            keep(
+                "mass_residual_rms_gt",
+                area_weighted_rms(residual_gt, node_area_weights),
+            )
 
-            records["physical_time"].append(torch.tensor((timestep + 1) * dt, dtype=torch.float64))
+            records["physical_time"].append(
+                torch.tensor((timestep + 1) * dt, dtype=torch.float64)
+            )
 
     runtime_per_step = torch.stack(records.pop("runtime"), dim=0)
     total_runtime = runtime_per_step.sum()
@@ -524,7 +654,10 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     reference_next = results["x_t_next_gt_interp"].double()
     point_area_weights_cpu = evaluation_map["point_area_weights"]
     region_masks = evaluation_region_masks(
-        reference_next[..., H_IDX], reference_bed, reference["mesh_pos"], evaluation.get("grounding_line_band", 10.0e3)
+        reference_next[..., H_IDX],
+        reference_bed,
+        reference["mesh_pos"],
+        evaluation.get("grounding_line_band", 10.0e3),
     )
 
     def metrics(prediction_interp):
@@ -539,12 +672,20 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
 
     def interpolate_series(node_values):
         return barycentric_interpolate_time_series(
-            node_values, evaluation_map["vertex_index"], evaluation_map["barycentric_weights"]
+            node_values,
+            evaluation_map["vertex_index"],
+            evaluation_map["barycentric_weights"],
         )
 
     model_metrics = metrics(results["x_t_next_interp"])
 
-    for key in ("rmse_x_region", "mae_x_region", "volume_above_flotation", "grounded_area", "grounding_line_x"):
+    for key in (
+        "rmse_x_region",
+        "mae_x_region",
+        "volume_above_flotation",
+        "grounded_area",
+        "grounding_line_x",
+    ):
         results[key] = model_metrics[key]
 
     # Constant tendency: the last change before the start is continued (without
@@ -557,10 +698,16 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
         x_before = 2.0 * x_start - first_sample.future_states[:, 0, :].detach().cpu()
 
     results["reference"] = reference_quantities(
-        reference_next, reference_bed, reference["mesh_pos"], point_area_weights_cpu, region_masks
+        reference_next,
+        reference_bed,
+        reference["mesh_pos"],
+        point_area_weights_cpu,
+        region_masks,
     )
     results["interpolation_floor"] = metrics(interpolate_series(results["x_t_next_gt"]))
-    results["constant_tendency"] = metrics(interpolate_series(constant_tendency_states(x_start, x_before, steps)))
+    results["constant_tendency"] = metrics(
+        interpolate_series(constant_tendency_states(x_start, x_before, steps))
+    )
 
     return results, total_runtime, mean_runtime_per_step, std_runtime_per_step
 
@@ -606,7 +753,9 @@ def evaluate_models(
     for run_name, checkpoint_file in models_to_test.items():
         print(f"\nPreparing {result_type} model: {run_name}")
 
-        context = prepare_model_for_inference(run_name, checkpoint_file, test_filepaths, args, model_dir)
+        context = prepare_model_for_inference(
+            run_name, checkpoint_file, test_filepaths, args, model_dir
+        )
 
         print(f"Device: {context['device']}")
         print(f"Past steps: {context['past_steps']}")
@@ -614,21 +763,31 @@ def evaluate_models(
 
         trajectory_runtimes = []
 
-        for trajectory_path in tqdm(test_filepaths, desc=f"Trajectories ({run_name})", unit="trajectory"):
-            outcome = evaluate_trajectory(trajectory_path, run_name, context, evaluation)
+        for trajectory_path in tqdm(
+            test_filepaths, desc=f"Trajectories ({run_name})", unit="trajectory"
+        ):
+            outcome = evaluate_trajectory(
+                trajectory_path, run_name, context, evaluation
+            )
 
             # Trajectories without enough samples for a rollout are skipped
             if outcome is None:
                 continue
 
-            results, total_runtime, mean_runtime_per_step, std_runtime_per_step = outcome
+            results, total_runtime, mean_runtime_per_step, std_runtime_per_step = (
+                outcome
+            )
 
             # Shortened identifiers for the result file name
             model_identifier = context["model_path"].stem.replace("_schplateau", "")
             trajectory_identifier = Path(trajectory_path).stem.replace("__T100", "")
 
-            save_path = output_dir / make_result_filename(model_identifier, trajectory_identifier, suffix)
-            save_results_to_netcdf(results=results, output_path=save_path, result_type=result_type)
+            save_path = output_dir / make_result_filename(
+                model_identifier, trajectory_identifier, suffix
+            )
+            save_results_to_netcdf(
+                results=results, output_path=save_path, result_type=result_type
+            )
 
             trajectory_runtimes.append(total_runtime.detach().cpu())
 
@@ -643,6 +802,10 @@ def evaluate_models(
         trajectory_runtimes = torch.stack(trajectory_runtimes)
 
         print(f"\nRuntime summary for {run_name}")
-        print(f"Average inference per trajectory: {trajectory_runtimes.mean().item():.6f} s")
-        print(f"Standard deviation per trajectory: {trajectory_runtimes.std(unbiased=False).item():.6f} s")
+        print(
+            f"Average inference per trajectory: {trajectory_runtimes.mean().item():.6f} s"
+        )
+        print(
+            f"Standard deviation per trajectory: {trajectory_runtimes.std(unbiased=False).item():.6f} s"
+        )
         print(f"Number of trajectories: {len(trajectory_runtimes)}")

@@ -40,10 +40,14 @@ def compute_triangle_gradients(mesh_pos, face, nodal_field, eps=1e-12):
     Used by: continuity_residual.
     """
     if mesh_pos.ndim != 2 or mesh_pos.shape[1] < 2:
-        raise ValueError(f"mesh_pos must have shape [num_nodes, 2], received {tuple(mesh_pos.shape)}")
+        raise ValueError(
+            f"mesh_pos must have shape [num_nodes, 2], received {tuple(mesh_pos.shape)}"
+        )
 
     if face.ndim != 2 or face.shape[1] != 3:
-        raise ValueError(f"face must have shape [num_triangles, 3], received {tuple(face.shape)}")
+        raise ValueError(
+            f"face must have shape [num_triangles, 3], received {tuple(face.shape)}"
+        )
 
     if nodal_field.ndim not in (1, 2):
         raise ValueError(
@@ -67,7 +71,9 @@ def compute_triangle_gradients(mesh_pos, face, nodal_field, eps=1e-12):
         maximum_index = int(face.max().item())
 
         if minimum_index < 0 or maximum_index >= mesh_pos.shape[0]:
-            raise IndexError(f"face contains node indices outside the valid range [0, {mesh_pos.shape[0] - 1}]")
+            raise IndexError(
+                f"face contains node indices outside the valid range [0, {mesh_pos.shape[0] - 1}]"
+            )
 
     # Coordinates of the three vertices of every triangle
     triangle_positions = mesh_pos[face, :2]
@@ -80,8 +86,12 @@ def compute_triangle_gradients(mesh_pos, face, nodal_field, eps=1e-12):
     determinant = (x2 - x1) * (y3 - y1) - (x3 - x1) * (y2 - y1)
 
     # Replace near-zero determinants while keeping their sign
-    determinant_sign = torch.where(determinant < 0, -torch.ones_like(determinant), torch.ones_like(determinant))
-    safe_determinant = torch.where(determinant.abs() < eps, determinant_sign * eps, determinant)
+    determinant_sign = torch.where(
+        determinant < 0, -torch.ones_like(determinant), torch.ones_like(determinant)
+    )
+    safe_determinant = torch.where(
+        determinant.abs() < eps, determinant_sign * eps, determinant
+    )
 
     triangle_values = nodal_field[face]
 
@@ -95,13 +105,21 @@ def compute_triangle_gradients(mesh_pos, face, nodal_field, eps=1e-12):
         return torch.stack([dfdx, dfdy], dim=-1)
 
     # Several fields: values [num_triangles, 3, num_features]
-    f1, f2, f3 = triangle_values[:, 0, :], triangle_values[:, 1, :], triangle_values[:, 2, :]
+    f1, f2, f3 = (
+        triangle_values[:, 0, :],
+        triangle_values[:, 1, :],
+        triangle_values[:, 2, :],
+    )
 
     dfdx = (
-        f1 * (y2 - y3).unsqueeze(1) + f2 * (y3 - y1).unsqueeze(1) + f3 * (y1 - y2).unsqueeze(1)
+        f1 * (y2 - y3).unsqueeze(1)
+        + f2 * (y3 - y1).unsqueeze(1)
+        + f3 * (y1 - y2).unsqueeze(1)
     ) / safe_determinant.unsqueeze(1)
     dfdy = (
-        f1 * (x3 - x2).unsqueeze(1) + f2 * (x1 - x3).unsqueeze(1) + f3 * (x2 - x1).unsqueeze(1)
+        f1 * (x3 - x2).unsqueeze(1)
+        + f2 * (x1 - x3).unsqueeze(1)
+        + f3 * (x2 - x1).unsqueeze(1)
     ) / safe_determinant.unsqueeze(1)
 
     return torch.stack([dfdx, dfdy], dim=-1)
@@ -124,10 +142,14 @@ def compute_triangle_areas(mesh_pos, face, eps=1e-12):
     Used by: continuity_residual.
     """
     if mesh_pos.ndim != 2 or mesh_pos.shape[1] < 2:
-        raise ValueError(f"mesh_pos must have shape [num_nodes, 2], received {tuple(mesh_pos.shape)}")
+        raise ValueError(
+            f"mesh_pos must have shape [num_nodes, 2], received {tuple(mesh_pos.shape)}"
+        )
 
     if face.ndim != 2 or face.shape[1] != 3:
-        raise ValueError(f"face must have shape [num_triangles, 3], received {tuple(face.shape)}")
+        raise ValueError(
+            f"face must have shape [num_triangles, 3], received {tuple(face.shape)}"
+        )
 
     if not mesh_pos.is_floating_point():
         raise TypeError("mesh_pos must use a floating-point dtype")
@@ -142,7 +164,9 @@ def compute_triangle_areas(mesh_pos, face, eps=1e-12):
         maximum_index = int(face.max().item())
 
         if minimum_index < 0 or maximum_index >= mesh_pos.shape[0]:
-            raise IndexError(f"face contains node indices outside the valid range [0, {mesh_pos.shape[0] - 1}]")
+            raise IndexError(
+                f"face contains node indices outside the valid range [0, {mesh_pos.shape[0] - 1}]"
+            )
 
     triangle_positions = mesh_pos[face, :2]
 
@@ -163,7 +187,9 @@ def compute_triangle_areas(mesh_pos, face, eps=1e-12):
     return triangle_areas
 
 
-def average_triangle_values_to_nodes(num_nodes, face, tri_values, triangle_areas=None, eps=1e-12):
+def average_triangle_values_to_nodes(
+    num_nodes, face, tri_values, triangle_areas=None, eps=1e-12
+):
     """Transfer triangle values to the nodes.
 
     Transfer triangle values to the nodes by averaging over all incident
@@ -186,10 +212,14 @@ def average_triangle_values_to_nodes(num_nodes, face, tri_values, triangle_areas
         raise ValueError(f"num_nodes must be positive, received {num_nodes}")
 
     if face.ndim != 2 or face.shape[1] != 3:
-        raise ValueError(f"face must have shape [num_triangles, 3], received {tuple(face.shape)}")
+        raise ValueError(
+            f"face must have shape [num_triangles, 3], received {tuple(face.shape)}"
+        )
 
     if tri_values.ndim not in (1, 2):
-        raise ValueError(f"tri_values must have shape [T] or [T, F], received {tuple(tri_values.shape)}")
+        raise ValueError(
+            f"tri_values must have shape [T] or [T, F], received {tuple(tri_values.shape)}"
+        )
 
     if face.shape[0] != tri_values.shape[0]:
         raise ValueError(
@@ -206,7 +236,9 @@ def average_triangle_values_to_nodes(num_nodes, face, tri_values, triangle_areas
         maximum_index = int(face.max().item())
 
         if minimum_index < 0 or maximum_index >= num_nodes:
-            raise IndexError(f"face contains node indices outside the valid range [0, {num_nodes - 1}]")
+            raise IndexError(
+                f"face contains node indices outside the valid range [0, {num_nodes - 1}]"
+            )
 
     # Scalar values are handled as [T, 1]
     input_was_scalar = tri_values.ndim == 1
@@ -216,9 +248,13 @@ def average_triangle_values_to_nodes(num_nodes, face, tri_values, triangle_areas
     num_features = tri_values_2d.shape[1]
 
     if triangle_areas is None:
-        weights = torch.ones((num_triangles, 1), dtype=tri_values.dtype, device=tri_values.device)
+        weights = torch.ones(
+            (num_triangles, 1), dtype=tri_values.dtype, device=tri_values.device
+        )
     else:
-        weights = triangle_areas.to(device=tri_values.device, dtype=tri_values.dtype).reshape(-1, 1)
+        weights = triangle_areas.to(
+            device=tri_values.device, dtype=tri_values.dtype
+        ).reshape(-1, 1)
 
         if weights.shape[0] != num_triangles:
             raise ValueError(
@@ -228,8 +264,12 @@ def average_triangle_values_to_nodes(num_nodes, face, tri_values, triangle_areas
         if torch.any(weights < 0):
             raise ValueError("triangle_areas must be non-negative")
 
-    node_sum = torch.zeros((num_nodes, num_features), dtype=tri_values.dtype, device=tri_values.device)
-    node_weight = torch.zeros((num_nodes, 1), dtype=tri_values.dtype, device=tri_values.device)
+    node_sum = torch.zeros(
+        (num_nodes, num_features), dtype=tri_values.dtype, device=tri_values.device
+    )
+    node_weight = torch.zeros(
+        (num_nodes, 1), dtype=tri_values.dtype, device=tri_values.device
+    )
 
     weighted_values = tri_values_2d * weights
 
@@ -285,10 +325,16 @@ def continuity_residual(data, dhdt, next_state=None):
     triangle_areas = compute_triangle_areas(mesh_pos=data.mesh_pos, face=face)
 
     duhdx = average_triangle_values_to_nodes(
-        num_nodes=num_nodes, face=face, tri_values=duhdx_tri, triangle_areas=triangle_areas
+        num_nodes=num_nodes,
+        face=face,
+        tri_values=duhdx_tri,
+        triangle_areas=triangle_areas,
     )
     dvhdy = average_triangle_values_to_nodes(
-        num_nodes=num_nodes, face=face, tri_values=dvhdy_tri, triangle_areas=triangle_areas
+        num_nodes=num_nodes,
+        face=face,
+        tri_values=dvhdy_tri,
+        triangle_areas=triangle_areas,
     )
 
     return dhdt + duhdx + dvhdy - source
@@ -315,8 +361,15 @@ def physics_loss_floor(loader, device, std_vec_y):
             data = data.to(device)
 
             # The last target channel is the true dh/dt
-            next_state = data.future_states[:, 0, :] if getattr(data, "future_states", None) is not None else None
-            scaled_residual = continuity_residual(data, data.y[:, -1], next_state=next_state) / std_vec_y[-1]
+            next_state = (
+                data.future_states[:, 0, :]
+                if getattr(data, "future_states", None) is not None
+                else None
+            )
+            scaled_residual = (
+                continuity_residual(data, data.y[:, -1], next_state=next_state)
+                / std_vec_y[-1]
+            )
 
             total_sse += scaled_residual.pow(2).sum().item()
             total_count += scaled_residual.numel()

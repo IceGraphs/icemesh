@@ -21,7 +21,9 @@ def face_to_triangle_matrix(face):
     face = face.detach().cpu().long()
 
     if face.ndim != 2:
-        raise ValueError(f"Expected a two-dimensional face tensor, received {tuple(face.shape)}")
+        raise ValueError(
+            f"Expected a two-dimensional face tensor, received {tuple(face.shape)}"
+        )
 
     if face.shape[0] == 3:
         return face.T.contiguous()
@@ -29,7 +31,9 @@ def face_to_triangle_matrix(face):
     if face.shape[1] == 3:
         return face.contiguous()
 
-    raise ValueError(f"Cannot determine triangle orientation from face shape {tuple(face.shape)}")
+    raise ValueError(
+        f"Cannot determine triangle orientation from face shape {tuple(face.shape)}"
+    )
 
 
 def evaluation_triangle_areas(mesh_pos, face):
@@ -52,7 +56,8 @@ def evaluation_triangle_areas(mesh_pos, face):
 
     # The absolute two-dimensional cross product equals twice the area
     twice_area = torch.abs(
-        (p1[:, 0] - p0[:, 0]) * (p2[:, 1] - p0[:, 1]) - (p1[:, 1] - p0[:, 1]) * (p2[:, 0] - p0[:, 0])
+        (p1[:, 0] - p0[:, 0]) * (p2[:, 1] - p0[:, 1])
+        - (p1[:, 1] - p0[:, 1]) * (p2[:, 0] - p0[:, 0])
     )
 
     return triangle_face, 0.5 * twice_area
@@ -70,7 +75,9 @@ def calculate_nodal_area_weights(mesh_pos, face):
     create_identity_reference_map, evaluate_rollout_trajectory.
     """
     mesh_pos = mesh_pos.detach().cpu().to(torch.float64)
-    triangle_face, triangle_areas = evaluation_triangle_areas(mesh_pos=mesh_pos, face=face)
+    triangle_face, triangle_areas = evaluation_triangle_areas(
+        mesh_pos=mesh_pos, face=face
+    )
 
     node_area_weights = torch.zeros(mesh_pos.shape[0], dtype=torch.float64)
     contribution = triangle_areas / 3.0
@@ -81,7 +88,9 @@ def calculate_nodal_area_weights(mesh_pos, face):
     return node_area_weights
 
 
-def create_reference_node_barycentric_map(model_mesh_pos, model_face, reference_mesh_pos, reference_face):
+def create_reference_node_barycentric_map(
+    model_mesh_pos, model_face, reference_mesh_pos, reference_face
+):
     """Map the nodes of the original regular mesh onto the mesh used by the model.
 
     For every reference node, find the containing triangle of the
@@ -109,7 +118,9 @@ def create_reference_node_barycentric_map(model_mesh_pos, model_face, reference_
     )
 
     triangle_index_numpy = np.asarray(
-        triangulation.get_trifinder()(reference_mesh_pos[:, 0].numpy(), reference_mesh_pos[:, 1].numpy()),
+        triangulation.get_trifinder()(
+            reference_mesh_pos[:, 0].numpy(), reference_mesh_pos[:, 1].numpy()
+        ),
         dtype=np.int64,
     )
 
@@ -127,11 +138,21 @@ def create_reference_node_barycentric_map(model_mesh_pos, model_face, reference_
     c = model_mesh_pos[vertex_index[:, 2]]
     p = reference_mesh_pos
 
-    denominator = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
-    denominator = torch.where(denominator.abs() < 1.0e-30, torch.ones_like(denominator), denominator)
+    denominator = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (
+        a[:, 1] - c[:, 1]
+    )
+    denominator = torch.where(
+        denominator.abs() < 1.0e-30, torch.ones_like(denominator), denominator
+    )
 
-    weight_a = ((b[:, 1] - c[:, 1]) * (p[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (p[:, 1] - c[:, 1])) / denominator
-    weight_b = ((c[:, 1] - a[:, 1]) * (p[:, 0] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (p[:, 1] - c[:, 1])) / denominator
+    weight_a = (
+        (b[:, 1] - c[:, 1]) * (p[:, 0] - c[:, 0])
+        + (c[:, 0] - b[:, 0]) * (p[:, 1] - c[:, 1])
+    ) / denominator
+    weight_b = (
+        (c[:, 1] - a[:, 1]) * (p[:, 0] - c[:, 0])
+        + (a[:, 0] - c[:, 0]) * (p[:, 1] - c[:, 1])
+    ) / denominator
     weight_c = 1.0 - weight_a - weight_b
 
     barycentric_weights = torch.stack([weight_a, weight_b, weight_c], dim=1)
@@ -139,16 +160,22 @@ def create_reference_node_barycentric_map(model_mesh_pos, model_face, reference_
     # Nearest model node for reference nodes just outside the model mesh
     if np.any(outside_numpy):
         tree = cKDTree(model_mesh_pos.numpy())
-        _, nearest_numpy = tree.query(reference_mesh_pos[torch.from_numpy(outside_numpy)].numpy(), k=1)
+        _, nearest_numpy = tree.query(
+            reference_mesh_pos[torch.from_numpy(outside_numpy)].numpy(), k=1
+        )
 
         nearest = torch.from_numpy(np.asarray(nearest_numpy)).long()
         outside = torch.from_numpy(outside_numpy)
 
         vertex_index[outside] = nearest[:, None].repeat(1, 3)
-        barycentric_weights[outside] = torch.tensor([1.0, 0.0, 0.0], dtype=torch.float64)
+        barycentric_weights[outside] = torch.tensor(
+            [1.0, 0.0, 0.0], dtype=torch.float64
+        )
 
     # Area represented by every original regular node
-    point_area_weights = calculate_nodal_area_weights(mesh_pos=reference_mesh_pos, face=reference_face)
+    point_area_weights = calculate_nodal_area_weights(
+        mesh_pos=reference_mesh_pos, face=reference_face
+    )
 
     return {
         "points": reference_mesh_pos,
@@ -197,7 +224,9 @@ def create_identity_reference_map(mesh_pos, face):
     }
 
 
-def load_reference_trajectory(trajectory_path, samples, past_steps, model_args, reference_dir=None):
+def load_reference_trajectory(
+    trajectory_path, samples, past_steps, model_args, reference_dir=None
+):
     """Return the regular trajectory that serves as the evaluation reference.
 
     A test file on an irregular mesh names its regular source file in the
@@ -225,7 +254,9 @@ def load_reference_trajectory(trajectory_path, samples, past_steps, model_args, 
 
     with netCDF4.Dataset(trajectory_path) as dataset:
         reference_name = (
-            dataset.getncattr("reference_trajectory") if "reference_trajectory" in dataset.ncattrs() else ""
+            dataset.getncattr("reference_trajectory")
+            if "reference_trajectory" in dataset.ncattrs()
+            else ""
         )
 
     if not str(reference_name).strip():
@@ -234,7 +265,9 @@ def load_reference_trajectory(trajectory_path, samples, past_steps, model_args, 
         reference_path = Path(str(reference_name).strip())
 
         if not reference_path.is_absolute():
-            reference_path = Path(reference_dir or trajectory_path.parent) / reference_path
+            reference_path = (
+                Path(reference_dir or trajectory_path.parent) / reference_path
+            )
 
         if not reference_path.is_file():
             raise FileNotFoundError(
@@ -242,7 +275,9 @@ def load_reference_trajectory(trajectory_path, samples, past_steps, model_args, 
                 "(attribute reference_trajectory, EVALUATION['reference_dir'])"
             )
 
-        reference_samples, _ = load_trajectory_for_model(reference_path, past_steps, model_args)
+        reference_samples, _ = load_trajectory_for_model(
+            reference_path, past_steps, model_args
+        )
         is_remeshed = True
 
         test_times = [int(sample.time_index) for sample in samples]
@@ -261,7 +296,9 @@ def load_reference_trajectory(trajectory_path, samples, past_steps, model_args, 
         "face": face_to_triangle_matrix(reference_samples[0].face),
         "x": torch.stack([sample.x.detach().cpu() for sample in reference_samples]),
         "y": torch.stack([sample.y.detach().cpu() for sample in reference_samples]),
-        "future_states": torch.stack([sample.future_states.detach().cpu() for sample in reference_samples]),
+        "future_states": torch.stack(
+            [sample.future_states.detach().cpu() for sample in reference_samples]
+        ),
     }
 
 

@@ -58,7 +58,9 @@ def read_json_attribute(attributes, key, default):
         # NetCDF attributes are stored as text, so the JSON text is decoded here
         return json.loads(str(raw_value))
     except json.JSONDecodeError as exc:
-        raise ValueError(f"NetCDF attribute '{key}' does not contain valid JSON") from exc
+        raise ValueError(
+            f"NetCDF attribute '{key}' does not contain valid JSON"
+        ) from exc
 
 
 def melt_input_mode(value):
@@ -72,7 +74,9 @@ def melt_input_mode(value):
     mode = MELT_INPUT_ALIASES.get(value or "forcing", value or "forcing")
 
     if mode not in MELT_INPUT_CODES:
-        raise ValueError(f"melt_input must be one of {list(MELT_INPUT_CODES)}, received {value!r}")
+        raise ValueError(
+            f"melt_input must be one of {list(MELT_INPUT_CODES)}, received {value!r}"
+        )
 
     return mode
 
@@ -108,10 +112,14 @@ def ocean_profile_from_attributes(attrs):
     profile = dict(DEFAULT_OCEAN_PROFILE)
     profile.update(read_json_attribute(attrs, "ocean_profile_json", None) or {})
 
-    return torch.tensor([float(profile[key]) for key in DEFAULT_OCEAN_PROFILE], dtype=torch.float32)
+    return torch.tensor(
+        [float(profile[key]) for key in DEFAULT_OCEAN_PROFILE], dtype=torch.float32
+    )
 
 
-def mismip_melt(h, bed, haf, melt_factor, sea_level=SEA_LEVEL, rho_ice=RHO_ICE, rho_ocean=RHO_OCEAN):
+def mismip_melt(
+    h, bed, haf, melt_factor, sea_level=SEA_LEVEL, rho_ice=RHO_ICE, rho_ocean=RHO_OCEAN
+):
     """Compute the MISMIP+ basal melt [m/yr].
 
     Compute the MISMIP+ basal melt [m/yr] as in Kori-ULB (SubShelfMelt.m, meltfunc 10):
@@ -125,13 +133,26 @@ def mismip_melt(h, bed, haf, melt_factor, sea_level=SEA_LEVEL, rho_ice=RHO_ICE, 
     """
     floating = haf < 0
     base = torch.where(floating, sea_level - h * rho_ice / rho_ocean, bed)
-    melt = 0.2 * torch.tanh((base - bed) / 75.0) * torch.clamp(-100.0 - base, min=0.0) * melt_factor
+    melt = (
+        0.2
+        * torch.tanh((base - bed) / 75.0)
+        * torch.clamp(-100.0 - base, min=0.0)
+        * melt_factor
+    )
 
     return torch.where(floating, melt, torch.zeros_like(melt))
 
 
 def quadratic_tdeep_melt(
-    h, bed, haf, t_deep, gamma_t, ocean_profile=None, sea_level=SEA_LEVEL, rho_ice=RHO_ICE, rho_ocean=RHO_OCEAN
+    h,
+    bed,
+    haf,
+    t_deep,
+    gamma_t,
+    ocean_profile=None,
+    sea_level=SEA_LEVEL,
+    rho_ice=RHO_ICE,
+    rho_ocean=RHO_OCEAN,
 ):
     """Compute the quadratic local basal melt.
 
@@ -162,13 +183,20 @@ def quadratic_tdeep_melt(
     base = torch.where(floating, sea_level - h * rho_ice / rho_ocean, bed)
 
     if ocean_profile is None:
-        ocean_profile = torch.tensor(list(DEFAULT_OCEAN_PROFILE.values()), dtype=torch.float32)
+        ocean_profile = torch.tensor(
+            list(DEFAULT_OCEAN_PROFILE.values()), dtype=torch.float32
+        )
 
     profile = ocean_profile.to(device=base.device, dtype=base.dtype)
-    surface_temperature, surface_salinity, salinity_increase, profile_depth = profile.unbind(dim=-1)
+    surface_temperature, surface_salinity, salinity_increase, profile_depth = (
+        profile.unbind(dim=-1)
+    )
 
     # Fraction of the profile depth at the ice base, 0 at sea level and 1 below profile_depth
-    depth_fraction = -torch.minimum(torch.maximum(base, -profile_depth), torch.zeros_like(base)) / profile_depth
+    depth_fraction = (
+        -torch.minimum(torch.maximum(base, -profile_depth), torch.zeros_like(base))
+        / profile_depth
+    )
 
     temperature = surface_temperature + (t_deep - surface_temperature) * depth_fraction
     salinity = surface_salinity + salinity_increase * depth_fraction
@@ -181,7 +209,16 @@ def quadratic_tdeep_melt(
     return torch.where(floating, melt, torch.zeros_like(melt))
 
 
-def melt_input_values(h, bed, haf, scaled_forcing, melt_bounds, melt_input_code, gamma_t=None, ocean_profile=None):
+def melt_input_values(
+    h,
+    bed,
+    haf,
+    scaled_forcing,
+    melt_bounds,
+    melt_input_code,
+    gamma_t=None,
+    ocean_profile=None,
+):
     """Compute the values of the melt input channel [N] for one snapshot.
 
     Args:
@@ -202,12 +239,18 @@ def melt_input_values(h, bed, haf, scaled_forcing, melt_bounds, melt_input_code,
 
     Used by: update_melt_input, build_window.
     """
-    forcing = melt_bounds[:, 0] + scaled_forcing * (melt_bounds[:, 1] - melt_bounds[:, 0])
+    forcing = melt_bounds[:, 0] + scaled_forcing * (
+        melt_bounds[:, 1] - melt_bounds[:, 0]
+    )
 
     if gamma_t is None:
         gamma_t = torch.zeros_like(h)
 
-    values = torch.where(melt_input_code == MELT_LAW_CODES["mismip"], mismip_melt(h, bed, haf, forcing), scaled_forcing)
+    values = torch.where(
+        melt_input_code == MELT_LAW_CODES["mismip"],
+        mismip_melt(h, bed, haf, forcing),
+        scaled_forcing,
+    )
 
     return torch.where(
         melt_input_code == MELT_LAW_CODES["quadratic_tdeep"],

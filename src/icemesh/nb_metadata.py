@@ -52,9 +52,15 @@ def describe_dataset(dataset):
         return None
 
     sequences = dataset.sequences
-    parameterizations = [str(s["metadata"].get("parameterization", "unknown")) for s in sequences]
+    parameterizations = [
+        str(s["metadata"].get("parameterization", "unknown")) for s in sequences
+    ]
     seeds = {
-        (s["metadata"].get("parameterization"), s["metadata"].get("smb"), s["metadata"].get("basal_melt_tuning_value"))
+        (
+            s["metadata"].get("parameterization"),
+            s["metadata"].get("smb"),
+            s["metadata"].get("basal_melt_tuning_value"),
+        )
         for s in sequences
     }
 
@@ -67,7 +73,9 @@ def describe_dataset(dataset):
     return {
         "n_trajectories": len(sequences),
         "n_seeds": len(seeds),
-        "trajectories_per_parameterization": {p: parameterizations.count(p) for p in sorted(set(parameterizations))},
+        "trajectories_per_parameterization": {
+            p: parameterizations.count(p) for p in sorted(set(parameterizations))
+        },
         "n_samples_per_epoch": len(dataset),
         "n_start_times_total": sum(len(starts) for starts in dataset.start_times),
         "start_time_stride": dataset.stride,
@@ -106,10 +114,14 @@ def input_feature_names(dataset):
     sequence = dataset.sequences[0]
     field_names = json.loads(sequence["metadata"]["field_names_json"])
 
-    return [field_names[i] for i in sequence["input_field_index"]] + list(sequence["static_names"])
+    return [field_names[i] for i in sequence["input_field_index"]] + list(
+        sequence["static_names"]
+    )
 
 
-def save_model_metadata(path, args, stats_list, feature_names=None, datasets=None, training=None):
+def save_model_metadata(
+    path, args, stats_list, feature_names=None, datasets=None, training=None
+):
     """Write the metadata file of a checkpoint (see the table above).
 
     Args:
@@ -127,7 +139,10 @@ def save_model_metadata(path, args, stats_list, feature_names=None, datasets=Non
     def values(tensor):
         return np.asarray(tensor.detach().cpu().numpy(), dtype=np.float64)
 
-    settings = {key: (str(value) if isinstance(value, Path) else value) for key, value in vars(args).items()}
+    settings = {
+        key: (str(value) if isinstance(value, Path) else value)
+        for key, value in vars(args).items()
+    }
 
     if getattr(args, "velocity_target", "tendency") == "state":
         target_names = ["u", "v", "dh/dt"]
@@ -199,7 +214,9 @@ def load_model_metadata(model_dir, checkpoint_file):
             tensor("std_y"),
             json.loads(dataset.attrs["normalization_counts_json"]),
         ],
-        "input_feature_names": json.loads(dataset.attrs.get("input_feature_names_json", "[]")),
+        "input_feature_names": json.loads(
+            dataset.attrs.get("input_feature_names_json", "[]")
+        ),
         "datasets": json.loads(dataset.attrs.get("datasets_json", "{}")),
         "training": json.loads(dataset.attrs.get("training_json", "{}")),
     }

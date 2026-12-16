@@ -51,7 +51,12 @@ def make_model_name(args):
             ("decoder_depth", "dec"),
             ("processor_depth", "proc"),
         ],
-        "CNN": [("model_type", "m"), ("num_layers", "nl"), ("hidden_dim", "hd"), ("kernel", "ker")],
+        "CNN": [
+            ("model_type", "m"),
+            ("num_layers", "nl"),
+            ("hidden_dim", "hd"),
+            ("kernel", "ker"),
+        ],
     }
 
     if args.model_type not in architectures:
