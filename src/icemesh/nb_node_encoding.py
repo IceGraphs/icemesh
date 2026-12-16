@@ -1,4 +1,4 @@
-"""### 3.2 Node encodings and basal-melt parameterizations.
+"""Node encodings and basal-melt parameterizations.
 
 The node feature vector ends with categorical one-hot blocks, in this order:
 
@@ -7,7 +7,7 @@ The node feature vector ends with categorical one-hot blocks, in this order:
 
 A block is *present* when it has channels in the data and *used* when the model receives it (`use_node_type`, `use_parameterization_encoding`). Used blocks are passed to the model without normalization; unused blocks are removed from the model input. Normalization statistics therefore only cover the continuous channels, so checkpoints trained with different encoding blocks share the same statistics layout.
 
-**Parameterizations from the data.** The parameterization settings are not part of `CONFIG`. `configure_parameterizations` (section 3.7) reads them from the files in section 4.2: `args.parameterizations` lists the parameterizations found, `num_parameterizations` is their number of channels, and `use_parameterization_encoding` is set only when the files mix several parameterizations, because a channel that is 1 on every node carries no information. `encoding_block_of` assigns a channel name to its block (`ENCODING_BLOCK_NAMES`: a known name or the block prefix, for example `parameterization_<name>` for a custom parameterization).
+**Parameterizations from the data.** The parameterization settings are not part of `CONFIG`. `configure_parameterizations` (`nb_trajectory_files`) reads them from the files in `prepare_split_data`: `args.parameterizations` lists the parameterizations found, `num_parameterizations` is their number of channels, and `use_parameterization_encoding` is set only when the files mix several parameterizations, because a channel that is 1 on every node carries no information. `encoding_block_of` assigns a channel name to its block (`ENCODING_BLOCK_NAMES`: a known name or the block prefix, for example `parameterization_<name>` for a custom parameterization).
 
 Only the channels of the found parameterizations are kept (`select_sequence_parameterizations`), and testing applies the selection stored with each checkpoint. The selection is part of the automatic checkpoint name (`par<codes>`, for example `parq` for quadratic; names without a one-letter code are written in full). When a checkpoint is tested, `match_encodings_to_data` aligns its encoding settings with the channels found in the test file.
 """
@@ -61,9 +61,9 @@ PARAMETERIZATION_CODES = {
 
 
 def node_encoding_blocks(args):
-    """List the categorical one-hot blocks.
+    """List the categorical one-hot blocks at the end of data.x.
 
-    List the categorical one-hot blocks at the end of data.x, in data order:
+    The blocks are listed in data order:
     node types, then basal-melt parameterizations.
 
     Returns:
@@ -87,21 +87,20 @@ def node_encoding_blocks(args):
 
 
 def num_encoding_channels(args):
-    """Return the total number of categorical encoding channels.
+    """Return the total number of categorical encoding channels at the end of data.x.
 
-    Return the total number of categorical encoding channels at the end of
-    data.x (used and unused blocks).
+    Both used and unused blocks are counted.
 
-    Used by: section 4.3, prepare_model_for_inference.
+    Used by: load_data, prepare_model_for_inference.
     """
     return sum(num_channels for _, num_channels, _ in node_encoding_blocks(args))
 
 
 def node_input_dim(num_node_features, args):
-    """Return the number of node features per time step.
+    """Return the number of node features per time step that the model receives.
 
-    Return the number of node features per time step that the model receives:
-    all channels of data.x minus the channels of unused encoding blocks.
+    These are all channels of data.x minus the channels of unused encoding
+    blocks.
 
     Used by: MeshGraphNet, CNN.
     """
@@ -113,10 +112,10 @@ def node_input_dim(num_node_features, args):
 
 
 def check_encoding_channels(dataset, num_channels, name="dataset"):
-    """Verify that the last channels contain only zeros and ones.
+    """Verify that the last `num_channels` channels of data.x are binary.
 
-    Verify that the last `num_channels` channels of data.x contain only zeros
-    and ones. This detects encoding sizes (num_node_types,
+    Binary means that they contain only zeros and ones. This detects encoding
+    sizes (num_node_types,
     num_parameterizations) that do not match the selected features.
 
     Args:
@@ -124,7 +123,7 @@ def check_encoding_channels(dataset, num_channels, name="dataset"):
         num_channels: Number of encoding channels at the end of data.x.
         name: Label used in the error message.
 
-    Used by: section 4.3, prepare_model_for_inference.
+    Used by: load_data, prepare_model_for_inference.
     """
     C = int(num_channels or 0)
 
@@ -144,9 +143,9 @@ def check_encoding_channels(dataset, num_channels, name="dataset"):
 def encoding_block_of(name):
     """Return the encoding block of an encoding channel name.
 
-    Return the encoding block of an encoding channel name ("num_node_types"
-    or "num_parameterizations"): a known channel name of the block or a name
-    that starts with the block prefix (ENCODING_BLOCK_NAMES). Returns None
+    The block is "num_node_types" or "num_parameterizations". A name belongs
+    to a block when it is a known channel name of the block or starts with the
+    block prefix (ENCODING_BLOCK_NAMES). Returns None
     for an unknown name.
 
     Used by: trajectory_format_problems, file_parameterizations,
@@ -160,10 +159,10 @@ def encoding_block_of(name):
 
 
 def encoding_layout_from_names(feature_names):
-    """Count the channels per encoding block from the feature names.
+    """Count the channels per encoding block from the feature names of a file.
 
-    Count the channels per encoding block from the feature names stored in a
-    file (selected_feature_names). A channel belongs to a block when its name
+    The names are taken from selected_feature_names. A channel belongs to a
+    block when its name
     is a known channel name of that block or starts with the block prefix.
 
     Returns:
@@ -184,10 +183,10 @@ def encoding_layout_from_names(feature_names):
 
 
 def match_encodings_to_data(model_args, data_layout):
-    """Align encoding settings.
+    """Align the encoding settings of a checkpoint with the test data.
 
-    Align the encoding settings of a checkpoint with the encoding blocks found
-    in the test data (modifies and returns `model_args`).
+    The settings are matched to the encoding blocks found in the test data;
+    `model_args` is modified and returned.
 
     - A block that the checkpoint settings do not mention was never seen by
       the model: it is registered with the size found in the data and marked
@@ -226,10 +225,9 @@ def match_encodings_to_data(model_args, data_layout):
 
 
 def encode_parameterizations(names):
-    """Convert a list of parameterization names.
+    """Convert a list of parameterization names to the code string of checkpoint names.
 
-    Convert a list of parameterization names to the code string used in
-    checkpoint names, for example ["quadratic", "mismip"] -> "qm". Names
+    For example, ["quadratic", "mismip"] becomes "qm". Names
     without a one-letter code in PARAMETERIZATION_CODES are written in full.
 
     Used by: make_model_name.
@@ -238,10 +236,10 @@ def encode_parameterizations(names):
 
 
 def selected_parameterizations(model_args):
-    """Return the parameterizations selected for a model.
+    """Return the parameterizations selected for a model as a list of names.
 
-    Return the parameterizations selected for a model as a list of names, or
-    None when no selection is set (older checkpoints: all channels of the data
+    None is returned when no selection is set (older checkpoints: all
+    channels of the data
     are used). Accepts a list of names (settings) or a code string (parsed
     from an older checkpoint name).
 
@@ -266,10 +264,10 @@ def selected_parameterizations(model_args):
 
 
 def encoding_layout_for_model(model_args, metadata):
-    """Return the encoding layout of a test file.
+    """Return the encoding layout of a test file as the model sees it.
 
-    Return the encoding layout of a test file as the model sees it: the
-    channel counts of encoding_layout_from_names, with the number of
+    The layout holds the channel counts of encoding_layout_from_names, with
+    the number of
     parameterization channels reduced to the model's selection.
 
     Used by: prepare_model_for_inference.

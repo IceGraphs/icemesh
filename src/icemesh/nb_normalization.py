@@ -1,4 +1,4 @@
-"""### 3.3 Normalization.
+"""Normalization.
 
 All normalization statistics are computed from the training split only.
 
@@ -16,10 +16,10 @@ import torch
 
 
 def compute_stats(data_list, eps=1e-8):
-    """Compute graph features.
+    """Compute the featurewise mean and standard deviation of a dataset.
 
-    Compute the featurewise mean and standard deviation of the node features
-    (x), edge features (edge_attr) and targets (y), pooled over all graphs.
+    The statistics cover the node features (x), edge features (edge_attr) and
+    targets (y), pooled over all graphs.
 
     Node features with a time dimension [N, T, F] use only the last (current)
     time step. Sums are accumulated in float64, so no large concatenated
@@ -42,6 +42,7 @@ def compute_stats(data_list, eps=1e-8):
     counts_new = dict.fromkeys(keys, 0)
 
     def accumulate(key, tensor):
+        """Add the sums, squared sums and counts of one tensor to the statistics."""
         tensor = tensor.reshape(-1, tensor.shape[-1]).double()
 
         if sums[key] is None:

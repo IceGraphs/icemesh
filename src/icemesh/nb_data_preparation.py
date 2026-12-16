@@ -1,4 +1,4 @@
-"""## 4. Data preparation."""
+"""Data preparation."""
 
 from pathlib import Path
 from icemesh.nb_checkpoints import checkpoint_name
@@ -26,9 +26,11 @@ from icemesh.nb_utilities import set_seed
 
 
 def check_settings():
-    """### 4.1 Settings check and seed.
+    """Check the settings, seed the random generators and create the output folders.
 
-    `CONFIG` is converted to the settings object `args` and checked (`prepare_args`); the random number generators are seeded, the dataset directory is checked and the output directories are created.
+    `CONFIG` is converted to the settings object `args` and checked with `prepare_args`, and the random number generators are seeded with `SEED`. An error is raised when `DATASET_DIR` does not exist.
+
+    Used by: prepare_data.
     """
     if RUN_MODE not in {"train", "test"}:
         raise ValueError(f"RUN_MODE must be 'train' or 'test', received '{RUN_MODE}'")
@@ -54,13 +56,15 @@ def check_settings():
 
 
 def prepare_split_data(args):
-    """### 4.2 Data split.
+    """Determine the files of every split and the basal-melt parameterizations.
 
-    The training, validation and test files are determined as described in section 2: in training mode according to `SPLIT` (`resolve_data_split`); in test mode every selected file in `DATASET_DIR` is a test file (`test_mode_files`). The number of files per split is printed. The split is stored in `args.data_split` (file-name filter, split settings and the file lists), so that it is saved in the metadata file of the checkpoint (section 3.10).
+    The training, validation and test files are determined as described in `nb_configuration`: in training mode according to `SPLIT` (`resolve_data_split`); in test mode every selected file in `DATASET_DIR` is a test file (`test_mode_files`). The number of files per split is printed. The split is stored in `args.data_split` (file-name filter, split settings and the file lists), so that it is saved in the metadata file of the checkpoint (`nb_metadata`).
 
-    The basal-melt parameterizations are read from the training files (test mode: the test files) with `configure_parameterizations` (section 3.2); the one-hot parameterization channel is given to the model only when the files mix several parameterizations. `test_filepaths` holds the test trajectories that section 6 evaluates.
+    The basal-melt parameterizations are read from the training files (test mode: the test files) with `configure_parameterizations` (`nb_node_encoding`); the one-hot parameterization channel is given to the model only when the files mix several parameterizations. `test_filepaths` holds the test trajectories that the Testing section of the notebook evaluates.
+
+    Used by: prepare_data.
     """
-    if RUN_MODE == "train":
+    if RUN_MODE == "train":            
         split, data_split = resolve_data_split(DATASET_DIR, DATASET_PATTERN, SPLIT)
         train_files, val_files, test_files = (
             split["train"],
@@ -95,11 +99,13 @@ def prepare_split_data(args):
 
 
 def load_data(args, train_files, val_files, test_files):
-    """### 4.3 Data loading and checks.
+    """Load and check the trajectory files of every split.
 
-    Every split is loaded as a `TrajectoryWindowDataset` (section 3.7) with `past_steps` history frames and `rollout_steps` future steps. Only the training split uses `start_time_stride`. Every file is checked against the trajectory_sequence format while it is loaded (section 3.7). The time step `args.dt` is taken from the files (`snapshot_interval_years`), and the checkpoint name is printed once it is known. In test mode only the test files are loaded; they are used for the checks below and the model summary, while section 6 reloads every test trajectory with the settings of each checkpoint.
+    Every split is loaded as a `TrajectoryWindowDataset` (`nb_trajectory_files`) with `past_steps` history frames and `rollout_steps` future steps. Only the training split uses `start_time_stride`. Every file is checked against the trajectory_sequence format while it is loaded (`nb_trajectory_files`). The time step `args.dt` is taken from the files (`snapshot_interval_years`), and the checkpoint name is printed once it is known. In test mode only the test files are loaded; they are used for the checks below and the model summary, while `evaluate_models` reloads every test trajectory with the settings of each checkpoint.
 
     The encoding channels at the end of `data.x` must be binary; one sample per trajectory is checked, because the encodings are static. The structure of one sample, the number of samples per split and the compute device are printed.
+
+    Used by: prepare_data.
     """
     if RUN_MODE == "train":
         train_dataset = load_split(
@@ -171,9 +177,11 @@ def load_data(args, train_files, val_files, test_files):
 
 
 def normalize_data(args, train_dataset):
-    """### 4.4 Normalization statistics.
+    """Compute the normalization statistics of the training split (training mode only).
 
-    In training mode the normalization statistics are computed from the training split (`compute_training_stats`, section 3.11). In test mode no statistics are computed, because every checkpoint brings its own statistics in its metadata file.
+    The statistics are computed with `compute_training_stats` (`nb_training`). In test mode no statistics are computed, because every checkpoint brings its own statistics in its metadata file.
+
+    Used by: prepare_data.
     """
     if RUN_MODE == "train":
         stats_list = compute_training_stats(train_dataset, args)
@@ -187,9 +195,11 @@ def normalize_data(args, train_dataset):
 
 
 def compute_model_summary(args, device, train_dataset, test_dataset):
-    """### 4.5 Model summary.
+    """Build the configured architecture once and print its number of parameters.
 
-    The configured architecture is built once to report its number of parameters. This model is not used further. Building it consumes random numbers, so the initialization of the model trained in section 5 depends on this cell being run first; with the same seed it matches the initialization of the original notebook.
+    The model is not used further. Building it consumes random numbers, so the initialization of the model trained by `run_training` depends on this function being called first.
+
+    Used by: prepare_data.
     """
     summary_sample = train_dataset[0] if RUN_MODE == "train" else test_dataset[0]
 
@@ -218,6 +228,8 @@ def prepare_data():
     """Load and prepare data for training or testing.
 
     This includes checking configuration settings, splitting the data, loading the data, normalizing the data (if necessary), and building the architecture once.
+
+    Used by: training and testing notebook (data preparation cell).
     """
     args = check_settings()
     train_files, val_files, test_files, test_filepaths = prepare_split_data(args=args)

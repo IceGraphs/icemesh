@@ -61,7 +61,9 @@ UNIMPORTANT_NAME_PATTERN = re.compile(
 
 
 def shorten_model_identifier(model_identifier):
-    """Remove the unimportant <key><value> tokens (UNIMPORTANT_NAME_KEYS) from a checkpoint name.
+    """Remove the unimportant <key><value> tokens from a checkpoint name.
+
+    The removed keys are listed in UNIMPORTANT_NAME_KEYS.
 
     Used by: make_result_filename.
     """
@@ -71,8 +73,8 @@ def shorten_model_identifier(model_identifier):
 def make_result_filename(model_identifier, trajectory_identifier, suffix):
     """Build the result file name <model>__<trajectory>_<suffix>.nc.
 
-    With the unimportant tokens removed from the model identifier, and check the
-    length limit.
+    The unimportant tokens are removed from the model identifier, and an error
+    is raised when the name exceeds the length limit.
 
     Used by: evaluate_models.
     """
@@ -88,7 +90,9 @@ def make_result_filename(model_identifier, trajectory_identifier, suffix):
 
 
 def save_results_to_netcdf(results, output_path, result_type, compression_level=4):
-    """Save a nested result dictionary as one compressed NetCDF file (see the description above).
+    """Save a nested result dictionary as one compressed NetCDF file.
+
+    The file layout is described in `nb_testing` (*Result files*).
 
     Args:
         results: Nested result dictionary of an evaluation function.

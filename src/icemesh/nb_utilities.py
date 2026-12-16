@@ -1,4 +1,4 @@
-"""### 3.1.b General utilities.
+"""General utilities.
 
 **Utilities.** `objectview` gives attribute access to the settings dictionary, `read_json_attribute` decodes JSON-valued NetCDF attributes, `set_seed` and `resolve_device` prepare the run, and `prepare_args` converts and checks `CONFIG`.
 """
@@ -25,13 +25,12 @@ class objectview:
 
 
 def set_seed(seed):
-    """Set random number generator seeds.
+    """Seed the random number generators of Python, NumPy and PyTorch.
 
-    Seed the random number generators of Python, NumPy and PyTorch (CPU and
-    all CUDA devices), so that model initialization and shuffling are
-    reproducible.
+    The CPU and all CUDA devices are seeded, so that model initialization and
+    shuffling are reproducible.
 
-    Used by: section 4.1.
+    Used by: check_settings.
     """
     torch.manual_seed(seed)
     random.seed(seed)
@@ -47,7 +46,7 @@ def resolve_device(requested):
     Return the requested torch device, or the CPU when a CUDA device is
     requested but not available.
 
-    Used by: section 4.3, prepare_model_for_inference.
+    Used by: load_data, prepare_model_for_inference.
     """
     requested = str(requested)
 
@@ -61,15 +60,15 @@ def prepare_args(config):
     """Convert the settings dictionary to an objectview and check it.
 
     The dictionary is copied, so `config` itself is not modified.
-    Settings that describe the data (dt, parameterizations) are added in sections 4.2 and 4.3.
+    Settings that describe the data (dt, parameterizations) are added in `prepare_split_data` and `load_data`.
 
     Args:
-        config: Settings dictionary (CONFIG in section 2).
+        config: Settings dictionary (CONFIG in `nb_configuration`).
 
     Returns:
         objectview with all settings; melt_input in its canonical form.
 
-    Used by: section 4.1.
+    Used by: check_settings.
     """
     args = objectview(dict(config))
 

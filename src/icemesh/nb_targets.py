@@ -1,4 +1,4 @@
-r"""### 3.6 Prediction targets, state updates and rollout.
+r"""Prediction targets, state updates and rollout.
 
 **Prediction target** (`args.velocity_target`). The target `y` always has three channels; channel 2 is always `dh/dt`.
 
@@ -14,7 +14,7 @@ With `"state"` the velocity is treated as a diagnostic of the geometry, as in Ko
 1. `u`, `v` and `h` are replaced by the predicted next state.
 2. The prescribed SMB and melt forcing of the next step are inserted from `future_forcings`.
 3. The surface elevation and the height above flotation are recomputed from the predicted thickness (Kori-ULB): $s = \max\left(b + h,\ z_{sl} + h\,(1 - \rho_i/\rho_w)\right)$ and $\mathrm{HAF} = b - z_{sl} + h\,\rho_i/\rho_w$.
-4. The melt input is recomputed (section 3.4).
+4. The melt input is recomputed (`nb_basal_melt`).
 5. Bedrock and the categorical encodings stay unchanged.
 
 **Training noise** (`add_training_noise`, MeshGraphNet training noise after Pfaff et al., 2021). During a rollout the model receives its own predictions, which contain small errors. During training only, Gaussian noise is added to the current `u`, `v` and `h`, and the target is corrected by `-noise / dt`, so that the model learns to steer back to the true next state. The noise is scaled per channel to a typical one-step change (`sigma_noise · std(y) · dt`) instead of the spread of the state itself: the thickness changes by about 0.02 m per year, while its spread is hundreds of metres. With `velocity_target = "state"` the velocity noise is scaled by the typical one-step change of `u` and `v` (`velocity_step_std`), and the velocity targets are not corrected because `u(t+1)` and `v(t+1)` do not depend on the input noise. Surface elevation, HAF and the melt input follow the noisy thickness.
@@ -45,8 +45,8 @@ VELOCITY_TARGETS = ("tendency", "state")
 def velocity_target_mode(args):
     """Return the velocity target of a model.
 
-    Return the velocity target of a model: "tendency" (default, also for
-    older checkpoints without the setting) or "state".
+    The target is "tendency" (default, also for older checkpoints without the
+    setting) or "state".
 
     Used by: prepare_args, train, load_split, load_trajectory_for_model,
     evaluate_single_step_trajectory, evaluate_rollout_trajectory.
@@ -67,8 +67,8 @@ def velocity_target_mode(args):
 def next_state_from_prediction(current_state, prediction_y, dt, mode):
     """Compute the next state from the current state and the prediction.
 
-    Compute the next [u, v, h] from the current state and the predicted y,
-    both in physical units (see the table above).
+    The next [u, v, h] follows from the current state and the predicted y,
+    both in physical units (see the module description).
 
     Used by: loss_terms, rollout_squared_errors,
     evaluate_single_step_trajectory, evaluate_rollout_trajectory.
@@ -86,10 +86,9 @@ def next_state_from_prediction(current_state, prediction_y, dt, mode):
 
 
 def state_error_scale(std_vec_y, dt, mode):
-    """Return the scale of state errors.
+    """Return the scale of state errors in the rollout loss.
 
-    Return the scale of state errors in the rollout loss, the size of one
-    target unit per channel:
+    The scale is the size of one target unit per channel:
     - tendency: std(y) * dt (a typical one-step change) for u, v and h;
     - state: std(u), std(v) for the velocities and std(dh/dt) * dt for h.
 
@@ -102,10 +101,10 @@ def state_error_scale(std_vec_y, dt, mode):
 
 
 def velocity_step_std(dataset, dt, max_samples=200):
-    """Estimate the typical one-step change.
+    """Estimate the typical one-step change of u and v.
 
-    Estimate the typical one-step change of u and v ([2], physical units per
-    step) from up to `max_samples` evenly spaced samples. Used as the noise
+    The result [2] is in physical units per step and is estimated from up to
+    `max_samples` evenly spaced samples. Used as the noise
     scale of u and v when y holds u and v themselves (velocity_target
     "state"), because std(y) is then the spread of the velocity, not of its
     change.
@@ -124,9 +123,9 @@ def velocity_step_std(dataset, dt, max_samples=200):
 
 
 def ice_surface(bed, h):
-    """Compute the surface elevation.
+    """Compute the surface elevation from bedrock and thickness.
 
-    Compute the surface elevation from bedrock and thickness as in Kori-ULB:
+    The formula is that of Kori-ULB:
     the maximum of the grounded surface b + h and the floating surface
     sea level + h (1 - rho_ice / rho_ocean).
 
@@ -139,7 +138,7 @@ def ice_surface(bed, h):
 def height_above_flotation(bed, h):
     """Compute the height above flotation.
 
-    Compute the height above flotation as in Kori-ULB (Floatation.m):
+    The formula is that of Kori-ULB (Floatation.m):
     HAF = b - sea level + h rho_ice / rho_ocean. Negative values mark
     floating ice.
 
@@ -153,9 +152,8 @@ def height_above_flotation(bed, h):
 def next_input_snapshot(last_snapshot, next_state, forcing, data):
     """Build the input snapshot of the next time step.
 
-    Build the input snapshot of the next time step from the last input
-    snapshot and a predicted next state (steps 1 to 5 in the description
-    above).
+    The snapshot is built from the last input snapshot and a predicted next
+    state (steps 1 to 5 in the module description).
 
     Args:
         last_snapshot: Node features of the current time step [N, F].
@@ -193,11 +191,10 @@ def next_input_snapshot(last_snapshot, next_state, forcing, data):
 
 
 def add_training_noise(batch, sigma_noise, noise_scale, dt, velocity_target):
-    """Add Gaussian noise to the current training batch.
+    """Add Gaussian noise to the current u, v and h of a training batch.
 
-    Add Gaussian noise to the current u, v and h of a training batch and
-    correct the targets (see the description above). Modifies `batch` in
-    place.
+    The targets are corrected accordingly (see the module description).
+    Modifies `batch` in place.
 
     Args:
         batch: Training batch on the compute device.
@@ -244,10 +241,9 @@ def add_training_noise(batch, sigma_noise, noise_scale, dt, velocity_target):
 
 
 def predict(model, data, stats, use_amp=False):
-    """Run the model on one sample or batch.
+    """Run the model on one sample or batch and return the normalized prediction.
 
-    Run the model on one sample or batch and return the normalized
-    prediction in float32.
+    The prediction is returned in float32.
 
     With `use_amp`, the forward pass runs under bf16 autocast on CUDA: the
     matrix products run in 16 bit, while LayerNorm, losses and weight updates
@@ -278,11 +274,10 @@ def predict(model, data, stats, use_amp=False):
 def rollout_squared_errors(
     model, data, stats, num_steps, dt, velocity_target, use_amp=False
 ):
-    """Apply the model autoregressively.
+    """Apply the model autoregressively and return the scaled state errors.
 
-    Apply the model autoregressively for up to `num_steps` steps, starting
-    from the input history of `data`, and return the scaled squared state
-    errors of every step.
+    The rollout runs for up to `num_steps` steps from the input history of
+    `data`; the scaled squared state errors of every step are returned.
 
     The number of steps is limited by the stored future states and forcings.
     Gradients flow through the whole rollout when autograd is enabled.

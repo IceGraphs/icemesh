@@ -1,4 +1,4 @@
-r"""### 3.5 Mesh operators and continuity residual.
+r"""Mesh operators and continuity residual.
 
 The physics loss evaluates the residual of the ice-thickness continuity equation at every node:
 
@@ -8,7 +8,7 @@ $$
 
 The flux derivatives are constant per triangle (linear barycentric interpolation of the nodal values) and are averaged to the nodes with the triangle areas as weights. The residual is scaled by the standard deviation of the `dh/dt` target only; no mean is subtracted, because the residual itself must go to zero.
 
-The flux uses the predicted next state, so the predicted velocities are constrained as well as `dh/dt`. The basal melt is the melt of the step t → t+1, stored per sample as `data.basal_melt` (section 3.7); it is never a model input.
+The flux uses the predicted next state, so the predicted velocities are constrained as well as `dh/dt`. The basal melt is the melt of the step t → t+1, stored per sample as `data.basal_melt` (`nb_trajectory_files`); it is never a model input.
 
 Kori-ULB data does not satisfy the discrete continuity equation exactly (yearly forward differences, a different spatial discretization, the grounding line). `physics_loss_floor` computes the physics loss of the true targets; the physics loss of a model should approach this floor, not fall far below it.
 """
@@ -22,10 +22,9 @@ from icemesh.nb_constants import V_IDX
 
 
 def compute_triangle_gradients(mesh_pos, face, nodal_field, eps=1e-12):
-    """Compute the constant spatial gradients.
+    """Compute the spatial gradient of a nodal field within each triangle.
 
-    Compute the constant spatial gradient of a nodal field within each
-    triangle, using linear barycentric interpolation.
+    The gradient is constant per triangle (linear barycentric interpolation).
 
     Args:
         mesh_pos: Node coordinates [num_nodes, 2].
@@ -126,10 +125,9 @@ def compute_triangle_gradients(mesh_pos, face, nodal_field, eps=1e-12):
 
 
 def compute_triangle_areas(mesh_pos, face, eps=1e-12):
-    """Compute the absolute area of every triangle.
+    """Compute the absolute area of every triangle of a two-dimensional mesh.
 
-    Compute the absolute area of every triangle of a two-dimensional mesh and
-    raise an error for degenerate triangles (area < eps).
+    An error is raised for degenerate triangles (area < eps).
 
     Args:
         mesh_pos: Node coordinates [num_nodes, 2].
@@ -190,10 +188,9 @@ def compute_triangle_areas(mesh_pos, face, eps=1e-12):
 def average_triangle_values_to_nodes(
     num_nodes, face, tri_values, triangle_areas=None, eps=1e-12
 ):
-    """Transfer triangle values to the nodes.
+    """Transfer triangle values to the nodes by averaging over incident triangles.
 
-    Transfer triangle values to the nodes by averaging over all incident
-    triangles, weighted by area when `triangle_areas` is given and equally
+    The average is weighted by area when `triangle_areas` is given and equal
     otherwise. Nodes without incident triangles receive zero.
 
     Args:
@@ -285,9 +282,9 @@ def average_triangle_values_to_nodes(
 
 
 def continuity_residual(data, dhdt, next_state=None):
-    """Compute the residual of the ice-thickness continuity equation.
+    """Compute the residual of the ice-thickness continuity equation at every node.
 
-    Compute the residual of the ice-thickness continuity equation at every node:
+    The residual is:
         r = dh/dt + d(uh)/dx + d(vh)/dy - (SMB - basal melt)
 
     Args:
@@ -341,10 +338,10 @@ def continuity_residual(data, dhdt, next_state=None):
 
 
 def physics_loss_floor(loader, device, std_vec_y):
-    """Compute the physics RMSE.
+    """Compute the physics RMSE of the true dh/dt targets.
 
-    Compute the physics RMSE of the true dh/dt targets, scaled like the
-    physics loss. The flux uses the true next state, as the physics loss uses
+    The value is scaled like the physics loss. The flux uses the true next
+    state, as the physics loss uses
     the predicted next state. A model can only push the physics loss below
     this floor by moving away from the true dh/dt.
 

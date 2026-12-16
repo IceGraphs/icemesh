@@ -1,4 +1,4 @@
-"""### 3.9 Optimizer and learning-rate scheduler.
+"""Optimizer and learning-rate scheduler.
 
 `build_optimizer` creates the optimizer from `args.opt` with `args.lr` and `args.weight_decay`, and the scheduler from `args.opt_scheduler`. Only parameters with `requires_grad=True` are optimized.
 
@@ -16,9 +16,10 @@ import torch.optim as optim
 
 
 def build_optimizer(args, params):
-    """Construct the optimizer and the optional learning-rate scheduler (see the table above).
+    """Construct the optimizer and the optional learning-rate scheduler.
 
-    SGD uses a momentum of 0.95.
+    The options are listed in the module description. SGD uses a momentum of
+    0.95.
 
     Args:
         args: Settings (opt, lr, weight_decay, opt_scheduler and the

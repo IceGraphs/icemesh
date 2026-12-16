@@ -1,4 +1,4 @@
-r"""### 3.8 Model architectures.
+r"""Model architectures.
 
 Both models share the constructor signature `(input_dim_node, input_dim_edge, hidden_dim, output_dim, args)` and the forward signature `(data, mean_x, std_x, mean_edge, std_edge)`. They normalize the node features themselves (`normalize_node_features`), flatten the time dimension of `data.x` into the feature dimension (temporal bundling of `past_steps + 1` frames) and return the normalized prediction `[N, 3]`.
 
@@ -63,7 +63,7 @@ def build_mlp(in_dim, hidden_dim, out_dim, num_layers, use_layernorm=True):
 class ProcessorLayer(MessagePassing):
     """One MeshGraphNet message-passing layer.
 
-    With residual edge and node updates (see the description above).
+    The edge and node updates are residual (see the module description).
     propagate() returns both the aggregated node messages and the updated edge features.
 
     Args:
@@ -132,9 +132,8 @@ class ProcessorLayer(MessagePassing):
     def aggregate(self, updated_edges, index, dim_size=None):
         """Sum the updated edge features at their target nodes.
 
-        Sum the updated edge features at their target nodes (pure-PyTorch
-        replacement of torch_scatter.scatter(reduce="sum")) and also return
-        the edge features, so that propagate() returns both.
+        This is a pure-PyTorch replacement of torch_scatter.scatter(reduce="sum").
+        The edge features are also returned, so that propagate() returns both.
         """
         num_nodes = int(index.max().item()) + 1 if dim_size is None else dim_size
 
@@ -150,10 +149,10 @@ class ProcessorLayer(MessagePassing):
 
 
 class MeshGraphNet(torch.nn.Module):
-    """MeshGraphNet class.
+    """MeshGraphNet: encoder, message-passing processor and decoder on the mesh.
 
-    Node and edge encoders, `num_layers` ProcessorLayers and a
-    node decoder (see the description above).
+    The model consists of node and edge encoders, `num_layers` ProcessorLayers
+    and a node decoder (see the module description).
 
     Args:
         input_dim_node: Number of node channels per time step in data.x.
@@ -252,9 +251,9 @@ class MeshGraphNet(torch.nn.Module):
 
 
 class CNN(nn.Module):
-    """Masked 2D CNN for non-rectangular domains on a regular underlying grid (see the description above).
+    """Masked 2D CNN for non-rectangular domains on a regular underlying grid.
 
-    Expected input: data.x [total_valid_nodes, T, F], data.mesh_pos
+    The architecture is described in the module description. Expected input: data.x [total_valid_nodes, T, F], data.mesh_pos
     [total_valid_nodes, 2] and data.batch [total_valid_nodes]. The full grid
     dimensions are inferred from mesh_pos. Predictions are returned only for
     the valid nodes.
@@ -306,6 +305,7 @@ class CNN(nn.Module):
         padding = kernel_size // 2
 
         def convolution(in_channels, out_channels):
+            """Build a 2D convolution with the configured kernel size and padding."""
             return nn.Conv2d(
                 in_channels=in_channels,
                 out_channels=out_channels,
@@ -314,6 +314,11 @@ class CNN(nn.Module):
             )
 
         def activation_block(channels):
+            """Build the layers that follow a convolution.
+
+            The block is ReLU, with optional batch normalization before it and
+            optional dropout after it.
+            """
             block = []
 
             if use_batchnorm:
@@ -386,7 +391,7 @@ class CNN(nn.Module):
         return indices
 
     def _construct_dense_grid(self, x, mesh_pos, batch):
-        """Place the valid nodes into the complete rectangular grid of every graph in the batch.
+        """Place the valid nodes into the rectangular grid of every graph in the batch.
 
         Returns:
             (dense features [B, C, ny, nx], domain mask [B, 1, ny, nx],
@@ -516,9 +521,9 @@ def choose_model(
 ):
     """Build the architecture selected by args.model_type ("MGN" or "CNN").
 
-    With args.hidden_dim and move it to `device`.
+    The model is built with args.hidden_dim and moved to `device`.
 
-    Used by: section 4.5, train, prepare_model_for_inference.
+    Used by: compute_model_summary, train, prepare_model_for_inference.
     """
     if args.model_type == "MGN":
         model = MeshGraphNet(

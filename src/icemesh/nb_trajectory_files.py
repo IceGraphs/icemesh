@@ -1,10 +1,10 @@
-"""### 3.7 Trajectory files and on-the-fly samples.
+"""Trajectory files and on-the-fly samples.
 
 **File format.** Every file holds one trajectory as a time series (`format = "trajectory_sequence"`, written by the preprocessing). Every time step is stored once:
 
 | Variable | Dimensions | Content |
 |---|---|---|
-| `fields` | [time, node, 8] | physical fields in the channel order of section 3.1; channel 6 holds the scaled melt forcing |
+| `fields` | [time, node, 8] | physical fields in the channel order of `nb_constants`; channel 6 holds the scaled melt forcing |
 | `encodings` | [node, C] | static one-hot channels (node types, parameterizations) |
 | `basal_melt` | [time, node] | basal melt stored by Kori-ULB [m/yr] |
 | `time_index` | [time] | simulation year of every snapshot |
@@ -13,11 +13,11 @@
 | `edge_attr` | [edge, 3] | `[dx, dy, distance]` per edge |
 | `face_nodes` | [face, 3] | triangles of the mesh |
 
-Required attributes: `format`, `selected_feature_indices_json` (indices into the concatenation of `fields` and `encodings`; all eight fields must be selected in order), `field_names_json`, `encoding_names_json` and `snapshot_interval_years`. Optional attributes: `trajectory_id`, `parameterization`, `melt_forcing_name` and `melt_forcing_scaling_json` (older names `melt_parameter_name`, `melt_parameter_scaling_json`; linear bounds of the scaled melt forcing), `gammaT` and `ocean_profile_json` (quadratic T_deep law, section 3.4); informative attributes such as `smb` and `basal_melt_tuning_value` are not used.
+Required attributes: `format`, `selected_feature_indices_json` (indices into the concatenation of `fields` and `encodings`; all eight fields must be selected in order), `field_names_json`, `encoding_names_json` and `snapshot_interval_years`. Optional attributes: `trajectory_id`, `parameterization`, `melt_forcing_name` and `melt_forcing_scaling_json` (older names `melt_parameter_name`, `melt_parameter_scaling_json`; linear bounds of the scaled melt forcing), `gammaT` and `ocean_profile_json` (quadratic T_deep law, `nb_basal_melt`); informative attributes such as `smb` and `basal_melt_tuning_value` are not used.
 
 **File check.** `trajectory_format_problems` checks every file when it is loaded: required variables and attributes, dimensions, types and shapes, finite values, non-negative thickness, the range of the scaled melt parameter, the time axis (`time_index` steps equal to `snapshot_interval_years`), node indices of edges and triangles, edges in both directions, edge features consistent with the coordinates, the one-hot encodings, and the optional melt-forcing scaling and ocean-profile attributes. During loading (`load_split`) the file is also compared with the settings (`num_node_types`, minimum length `past_steps + rollout_steps + 2`). All problems of a file are reported together. `validate_trajectory_file(path)` runs the same check on a single file without loading a dataset, for example to check a self-made file before training.
 
-**Time step.** `snapshot_interval_years` is the time step `dt` of the model. It is not a setting: `dataset_time_step` reads it from the loaded trajectories (section 4.3), which must all have the same value. Testing requires that a checkpoint was trained with the time step of the test data.
+**Time step.** `snapshot_interval_years` is the time step `dt` of the model. It is not a setting: `dataset_time_step` reads it from the loaded trajectories (called in `load_data`), which must all have the same value. Testing requires that a checkpoint was trained with the time step of the test data.
 
 **Forcing convention.** Kori-ULB stores at time s the forcing of the year that ended at s. The step s → s+1 is therefore driven by the forcing stored at s+1, and every input frame s receives the SMB and melt forcing of s+1.
 
@@ -36,9 +36,9 @@ Required attributes: `format`, `selected_feature_indices_json` (indices into the
 
 Valid start times are t = past_steps … T-2-future_steps: the history needs `past_steps` earlier frames, and the last future step needs the forcing stored one step later. With `stride > 1` (training, `start_time_stride`), only every stride-th start time per trajectory is used, from a random offset that changes every epoch. Consecutive years are nearly identical, so an epoch becomes `stride` times shorter while over several epochs every year is used. Validation and testing use all start times.
 
-**Data split.** `resolve_data_split` selects the files in `DATASET_DIR` with the file-name filter (`list_trajectory_files`, `matches_dataset_pattern`) and splits them with `split_data` (section 2 and introduction, *Data split*). Mode `per_group` reads the group attribute of every file without loading the data (`split_attributes`), forms the groups (`group_files`) and assigns the files of each group (`per_group_split`); mode `random` shuffles the files (`random_split`). In test mode `test_mode_files` returns all selected files without a split.
+**Data split.** `resolve_data_split` selects the files in `DATASET_DIR` with the file-name filter (`list_trajectory_files`, `matches_dataset_pattern`) and splits them with `split_data` (settings in `nb_configuration`). Mode `per_group` reads the group attribute of every file without loading the data (`split_attributes`), forms the groups (`group_files`) and assigns the files of each group (`per_group_split`); mode `random` shuffles the files (`random_split`). In test mode `test_mode_files` returns all selected files without a split.
 
-**Loading.** `configure_parameterizations` reads the basal-melt parameterizations from the files (section 3.2), and `load_split` loads one split as a `TrajectoryWindowDataset`. `load_trajectory_for_model` prepares one test trajectory for a saved model (its history length, parameterization selection, melt input and velocity target).
+**Loading.** `configure_parameterizations` reads the basal-melt parameterizations from the files (`nb_node_encoding`), and `load_split` loads one split as a `TrajectoryWindowDataset`. `load_trajectory_for_model` prepares one test trajectory for a saved model (its history length, parameterization selection, melt input and velocity target).
 """
 
 import fnmatch
@@ -92,15 +92,15 @@ TRAJECTORY_ATTRIBUTES = (
     "selected_feature_indices_json",
 )
 
-NUM_FIELDS = 8  # physical fields per node (channel table of section 3.1)
+NUM_FIELDS = 8  # physical fields per node (channel table of `nb_constants`)
 
 
 def trajectory_format_problems(dataset, args=None):
     """Check a trajectory file against the trajectory_sequence format.
 
-    Check an opened trajectory file against the trajectory_sequence format
-    (see the description above) and return the problems found as readable
-    messages. An empty list means that the file can be used.
+    The file must already be opened; the format is described in the module
+    description. The problems found are returned as readable messages. An
+    empty list means that the file can be used.
 
     The check covers the required variables and attributes, their
     dimensions, types and shapes, finite values, the index ranges of edges
@@ -428,9 +428,9 @@ def trajectory_format_problems(dataset, args=None):
 
 
 def validate_trajectory_file(netcdf_path, args=None):
-    """Check one trajectory file against the trajectory_sequence format and print the result.
+    """Check one trajectory file against the format and print the result.
 
-    Intended for checking a new or self-made dataset
+    The function is intended for checking a new or self-made dataset
     before training, for example validate_trajectory_file("my_file.nc").
 
     Args:
@@ -461,10 +461,11 @@ def validate_trajectory_file(netcdf_path, args=None):
 
 
 def dataset_time_step(datasets):
-    """Return the time step in years of the loaded trajectories (snapshot_interval_years).
+    """Return the time step in years of the loaded trajectories.
 
-    All trajectories must have the same time
-    step, because the model is trained and applied with one time step.
+    The value is read from snapshot_interval_years. All trajectories must
+    have the same time step, because the model is trained and applied with
+    one time step.
 
     Args:
         datasets: TrajectoryWindowDataset objects; None entries are skipped.
@@ -472,7 +473,7 @@ def dataset_time_step(datasets):
     Returns:
         The common time step as a float.
 
-    Used by: section 4.3.
+    Used by: load_data.
     """
     time_steps = {
         sequence["name"]: sequence["dt"]
@@ -526,7 +527,7 @@ def load_trajectory_sequence(netcdf_path, args=None):
     if attrs.get("format") != "trajectory_sequence":
         raise ValueError(
             f"{netcdf_path.name} is not a trajectory_sequence file (attribute 'format' is {attrs.get('format')!r}). "
-            "See the section Data format of the introduction."
+            "See the data format description in the module docstring of icemesh.nb_trajectory_files."
         )
 
     problems = trajectory_format_problems(dataset, args)
@@ -613,10 +614,10 @@ def load_trajectory_sequence(netcdf_path, args=None):
 
 
 def select_sequence_parameterizations(sequence, selected_names):
-    """Keep only the one-hot channels.
+    """Keep only the one-hot channels of the selected parameterizations.
 
-    Keep only the one-hot channels of the selected parameterizations in a
-    loaded trajectory, in the order stored in the file. The trajectory must
+    The channels of the loaded trajectory keep the order stored in the file.
+    The trajectory must
     belong to one of the selected parameterizations.
 
     Returns:
@@ -657,10 +658,10 @@ def select_sequence_parameterizations(sequence, selected_names):
 
 
 def sequence_melt_law(sequence):
-    """Return the implemented melt law.
+    """Return the implemented melt law of a trajectory.
 
-    Return the implemented melt law of a trajectory (a key of
-    MELT_LAW_CODES), or None when its melt field cannot be computed:
+    The result is a key of MELT_LAW_CODES, or None when the melt field cannot
+    be computed:
     - "quadratic_tdeep": parameterization "quadratic", melt forcing "T_deep"
       and gammaT > 0;
     - "mismip": parameterization "mismip" (melt forcing meltfac).
@@ -684,9 +685,10 @@ def sequence_melt_law(sequence):
 
 
 def set_sequence_melt_input(sequence, melt_input):
-    """Choose the basal-melt input of the model for a trajectory (args.melt_input, see MELT_INPUT_CODES).
+    """Choose the basal-melt input of the model for a trajectory.
 
-    "forcing" works for every trajectory; "field" needs an implemented melt law (sequence_melt_law)
+    The choice follows args.melt_input (see MELT_INPUT_CODES). "forcing" works
+    for every trajectory; "field" needs an implemented melt law (sequence_melt_law)
     and a linear melt_forcing_scaling_json.
 
     Returns:
@@ -757,9 +759,9 @@ def step_basal_melt(sequence, t):
 
 
 def build_window(sequence, t, past_steps, future_steps):
-    """Build one sample of a trajectory with start time index t (see the sample table above).
+    """Build one sample of a trajectory with start time index t.
 
-    Every input frame s receives the forcing channels stored at s+1. Channel
+    The sample layout is given in the module description. Every input frame s receives the forcing channels stored at s+1. Channel
     6 becomes the melt input chosen with set_sequence_melt_input.
     future_forcings keeps the scaled melt forcing, so that rollouts can compute
     the melt input from the predicted geometry.
@@ -914,8 +916,8 @@ class TrajectoryWindowDataset(torch.utils.data.Dataset):
     def resample_start_times(self, epoch):
         """Select the start times of an epoch.
 
-        Every stride-th start time per
-        trajectory, from a random offset that differs per trajectory and per
+        The selection is every stride-th start time per trajectory, from a
+        random offset that differs per trajectory and per
         epoch (reproducible through seed and epoch). Nothing changes for
         stride = 1.
 
@@ -947,9 +949,9 @@ class TrajectoryWindowDataset(torch.utils.data.Dataset):
             yield self[item]
 
     def first_sample_of_each_trajectory(self):
-        """Return one sample per trajectory, for consistency checks of the static channels.
+        """Return one sample per trajectory, to check the static channels.
 
-        Used by: section 4.3.
+        Used by: load_data.
         """
         seen, samples = set(), []
 
@@ -964,7 +966,7 @@ class TrajectoryWindowDataset(torch.utils.data.Dataset):
 # Names of the three splits
 SPLIT_NAMES = ("train", "validation", "test")
 
-# Modes of the data split (section 2)
+# Modes of the data split (`nb_configuration`)
 SPLIT_MODES = ("per_group", "random")
 
 
@@ -981,10 +983,10 @@ def matches_dataset_pattern(filename, pattern):
 
 
 def list_trajectory_files(directory, pattern):
-    """Return the names of the .nc files.
+    """Return the names of the .nc files that match the file-name filter.
 
-    Return the names of the .nc files directly in `directory` that match the
-    file-name filter, sorted. Subfolders are not searched.
+    Only files directly in `directory` are listed, sorted by name; subfolders
+    are not searched.
 
     Used by: resolve_data_split, test_mode_files.
     """
@@ -1003,8 +1005,7 @@ def list_trajectory_files(directory, pattern):
 def as_name_list(value):
     """Return a setting as a list of names.
 
-    Return a setting that may be None, one name or a list of names as a list
-    of names.
+    The setting may be None, one name or a list of names.
 
     Used by: split_data.
     """
@@ -1020,9 +1021,8 @@ def as_name_list(value):
 def attribute_value(value):
     """Convert a NetCDF attribute value to a plain Python value.
 
-    Convert a NetCDF attribute value to a plain Python value (number, text,
-    or tuple for multi-valued attributes), so that it can be compared and
-    written to JSON.
+    The result is a number, text, or a tuple for multi-valued attributes, so
+    that it can be compared and written to JSON.
 
     Used by: split_attributes.
     """
@@ -1099,7 +1099,7 @@ def group_files(files, attributes, group_attributes):
 def per_group_split(groups, test_per_group, validation_per_group):
     """Split every group in file-name order.
 
-    Split every group in file-name order: the first `test_per_group` files
+    In every group the first `test_per_group` files
     go to the test split, the next `validation_per_group` files to the
     validation split and the remaining files to the training split. A group
     with fewer files gives all of them to test and validation (test first);
@@ -1145,10 +1145,10 @@ def per_group_split(groups, test_per_group, validation_per_group):
 
 
 def random_split(files, fractions, seed):
-    """Shuffle the files and divide them.
+    """Shuffle the files with `seed` and divide them according to fractions.
 
-    Shuffle the files with `seed` and divide them according to fractions
-    [train, validation, test] (three non-negative numbers with sum 1). A
+    The fractions [train, validation, test] are three non-negative numbers
+    with sum 1. A
     non-zero validation or test fraction gives at least one file.
 
     Returns:
@@ -1183,10 +1183,10 @@ def random_split(files, fractions, seed):
 
 
 def split_data(dataset_dir, files, settings):
-    """Split trajectory files.
+    """Split trajectory files according to SPLIT (`nb_configuration`).
 
-    Split trajectory files according to SPLIT (section 2): "per_group"
-    (group_files and per_group_split, groups from a file attribute) or
+    The mode is "per_group" (group_files and per_group_split, groups from a
+    file attribute) or
     "random" (random_split). The result depends only on the files and the
     settings.
 
@@ -1234,8 +1234,8 @@ def split_data(dataset_dir, files, settings):
 def json_safe(value):
     """Return a settings value that is safe to store in JSON.
 
-    Return a settings value with Path objects replaced by strings (also in
-    nested lists and dictionaries), so that it can be stored as JSON.
+    Path objects are replaced by strings, also in nested lists and
+    dictionaries.
 
     Used by: resolve_data_split.
     """
@@ -1254,8 +1254,8 @@ def json_safe(value):
 def resolve_data_split(dataset_dir, pattern, settings):
     """Determine the training, validation and test files of training mode.
 
-    Determine the training, validation and test files of training mode
-    (section 2): the .nc files directly in DATASET_DIR that match the
+    The settings are defined in `nb_configuration`. The .nc files directly in
+    DATASET_DIR that match the
     file-name filter are split according to SPLIT (split_data). All three
     splits must contain files.
 
@@ -1269,7 +1269,7 @@ def resolve_data_split(dataset_dir, pattern, settings):
         names relative to dataset_dir}; description holds the file-name
         filter and the split settings.
 
-    Used by: section 4.2.
+    Used by: prepare_split_data.
     """
     dataset_dir = Path(dataset_dir)
     settings = dict(settings or {})
@@ -1307,13 +1307,13 @@ def resolve_data_split(dataset_dir, pattern, settings):
 def test_mode_files(dataset_dir, pattern):
     """Return the files of test mode.
 
-    Return the files of test mode: every .nc file directly in DATASET_DIR
-    that matches the file-name filter. No split is made.
+    Every .nc file directly in DATASET_DIR that matches the file-name filter
+    is a test file. No split is made.
 
     Returns:
         (sorted file names relative to dataset_dir, description of the source).
 
-    Used by: section 4.2.
+    Used by: prepare_split_data.
     """
     files = list_trajectory_files(dataset_dir, pattern)
 
@@ -1332,10 +1332,10 @@ def test_mode_files(dataset_dir, pattern):
 
 
 def file_parameterizations(netcdf_path):
-    """Return the basal-melt parameterization information.
+    """Return the basal-melt parameterization information of a trajectory file.
 
-    Return the basal-melt parameterization information of a trajectory
-    file without loading its fields: the names of the selected
+    The fields are not loaded. The information consists of the names of the
+    selected
     parameterization channels and the name of the active parameterization
     (the active channel, or the attribute `parameterization` when the file
     has no parameterization channels).
@@ -1390,10 +1390,9 @@ def file_parameterizations(netcdf_path):
 
 
 def configure_parameterizations(args, filepaths):
-    """Set the basal-melt parameterization settings.
+    """Set the basal-melt parameterization settings of `args` from the data.
 
-    Set the basal-melt parameterization settings of `args` from the data;
-    they are not configured by hand:
+    These settings are not configured by hand:
     - args.parameterizations: the parameterizations of the files, in channel
       order (None when the files have no parameterization channels);
     - args.num_parameterizations: their number of channels;
@@ -1412,7 +1411,7 @@ def configure_parameterizations(args, filepaths):
     Returns:
         List of the parameterization names found in the files.
 
-    Used by: section 4.2.
+    Used by: prepare_split_data.
     """
     channels_per_file = {}
     found = []
@@ -1467,10 +1466,10 @@ def configure_parameterizations(args, filepaths):
 
 
 def load_split(file_list, dataset_dir, args, split_name, stride=1):
-    """Load the trajectory files of one split.
+    """Load the trajectory files of one split as a TrajectoryWindowDataset.
 
-    Load the trajectory files of one split as a TrajectoryWindowDataset with
-    args.past_steps history frames and args.rollout_steps future steps. The
+    Every sample has args.past_steps history frames and args.rollout_steps
+    future steps. The
     parameterization selection, melt input and velocity target of `args` are
     applied to every trajectory.
 
@@ -1484,7 +1483,7 @@ def load_split(file_list, dataset_dir, args, split_name, stride=1):
     Returns:
         TrajectoryWindowDataset.
 
-    Used by: section 4.3.
+    Used by: load_data.
     """
     selected = selected_parameterizations(args)
     melt_input = getattr(args, "melt_input", "forcing")
@@ -1512,11 +1511,11 @@ def load_split(file_list, dataset_dir, args, split_name, stride=1):
 
 
 def load_trajectory_for_model(trajectory_path, past_steps, model_args=None):
-    """Load the test samples of one trajectory.
+    """Load the test samples of one trajectory as a saved model expects them.
 
-    Load the test samples of one trajectory as a saved model expects them:
-    every start time, the model's history length, one future step, and the
-    model's parameterization selection, melt input and velocity target.
+    Every start time is used, with the model's history length, one future
+    step, and the model's parameterization selection, melt input and
+    velocity target.
 
     Args:
         trajectory_path: Path of the trajectory file.

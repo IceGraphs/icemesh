@@ -12,7 +12,7 @@ from icemesh.nb_trajectory_files import load_trajectory_for_model
 def face_to_triangle_matrix(face):
     """Return triangle connectivity as a CPU long tensor [num_triangles, 3].
 
-    From either the PyG layout [3, num_triangles] or [num_triangles, 3].
+    The input can have the PyG layout [3, num_triangles] or [num_triangles, 3].
 
     Used by: evaluation_triangle_areas, create_reference_node_barycentric_map,
     load_reference_trajectory, evaluation_map_results,
@@ -37,10 +37,10 @@ def face_to_triangle_matrix(face):
 
 
 def evaluation_triangle_areas(mesh_pos, face):
-    """Compute the area of every triangle in float64 on the CPU for the evaluation weights.
+    """Compute the area of every triangle for the evaluation weights.
 
-    Unlike compute_triangle_areas (physics loss), no
-    error is raised for degenerate triangles.
+    The areas are computed in float64 on the CPU. Unlike compute_triangle_areas
+    (physics loss), no error is raised for degenerate triangles.
 
     Returns:
         (connectivity [num_triangles, 3], areas [num_triangles]).
@@ -191,11 +191,10 @@ def create_reference_node_barycentric_map(
 
 
 def create_identity_reference_map(mesh_pos, face):
-    """Return the identity evaluation map.
+    """Return the identity evaluation map for a model mesh that is the regular mesh.
 
-    Return the identity evaluation map for a model mesh that already is the
-    original regular mesh (same keys as create_reference_node_barycentric_map;
-    every node interpolates from itself with weight 1).
+    The map has the same keys as create_reference_node_barycentric_map; every
+    node interpolates from itself with weight 1.
 
     Used by: evaluation_reference_map.
     """
@@ -305,7 +304,8 @@ def load_reference_trajectory(
 def evaluation_reference_map(mesh_pos, face, reference):
     """Map the model mesh to the original regular nodes.
 
-    This includes barycentric interpolation for a remeshed trajectory, the identity for a regular one.
+    The map is a barycentric interpolation for a remeshed trajectory and the
+    identity for a regular one.
 
     Used by: evaluate_single_step_trajectory, evaluate_rollout_trajectory.
     """
@@ -323,7 +323,7 @@ def evaluation_reference_map(mesh_pos, face, reference):
 def evaluation_map_results(evaluation_map, reference):
     """Return the entries of a result file that describe the evaluation points.
 
-    This includes the evaluation map (interp_* keys), the original regular reference mesh,
+    These are the evaluation map (interp_* keys), the original regular reference mesh,
     the mesh type of the test trajectory and the reference file name.
 
     Used by: evaluate_single_step_trajectory, evaluate_rollout_trajectory.

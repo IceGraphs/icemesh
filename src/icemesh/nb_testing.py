@@ -1,4 +1,4 @@
-"""### 3.12 Testing utilities.
+"""Testing utilities.
 
 **Model preparation.** `prepare_model_for_inference` restores a saved model for testing: it reads the settings from the metadata file (`load_model_args`), determines the history length and device, checks that the checkpoint was trained with the time step of the test data, loads the normalization statistics, aligns the encoding settings with the test data, rebuilds the architecture and loads the weights. The result is a *context* dictionary that the evaluation functions use:
 
@@ -21,7 +21,7 @@ The errors are area-weighted with the area that each regular node represents (on
 
 **Integrated quantities.** `integrated_ice_quantities` computes, at the regular nodes, the volume above flotation (sum of node area times `thickness_above_flotation`), the grounded area and the grounding-line position on the centreline (`centreline_grounding_line`: the first transition from grounded to floating ice in +x along the nodes with the smallest y, linearly interpolated). They refer to the modelled domain (for MISMIP+ the half domain, 0–40 km in y).
 
-**Mass-balance residual.** During the rollout, `continuity_residual` (section 3.5) is evaluated on the model mesh for every predicted step and for the true step, with the stored basal melt of the step; `area_weighted_rms` reduces each to one value in m/yr.
+**Mass-balance residual.** During the rollout, `continuity_residual` (`nb_mesh_operators`) is evaluated on the model mesh for every predicted step and for the true step, with the stored basal melt of the step; `area_weighted_rms` reduces each to one value in m/yr.
 
 **Result files.** `save_results_to_netcdf` flattens the nested result dictionary into one NetCDF file: nested keys are joined with `__` (for example `results["mesh"]["mesh_pos"]` becomes `mesh__mesh_pos`), tensors and arrays are stored as compressed variables with dimensions `<name>_dim_<i>`, strings and scalars as global attributes `attribute__<name>`, and other values (lists) as JSON text in `json__<name>`. File names are `<model>__<trajectory>_<suffix>.nc`; settings tokens that do not distinguish the compared runs (`sch`, `dr`, `wd`, `ot`, `sh`, `dev`) are removed from older checkpoint names to stay within the Windows limit of 255 characters.
 """
@@ -44,8 +44,8 @@ from icemesh.nb_utilities import resolve_device
 def resolve_model_past_steps(model_args, fallback_past_steps):
     """Return the history length of a saved model.
 
-    This contains: model_args.past_steps, or
-    `fallback_past_steps` for settings without it.
+    The history length is model_args.past_steps, or `fallback_past_steps`
+    for settings without it.
 
     Used by: prepare_model_for_inference.
     """
@@ -58,10 +58,11 @@ def resolve_model_past_steps(model_args, fallback_past_steps):
 def prepare_model_for_inference(
     run_name, checkpoint_file, test_filepaths, args, model_dir
 ):
-    """Restore one saved model for single-step or rollout testing (see the description above).
+    """Restore one saved model for single-step or rollout testing.
 
-    The input and output dimensions are taken from the
-    first sample of the first test trajectory.
+    The steps are described in the module description (*Model preparation*).
+    The input and output dimensions are taken from the first sample of the
+    first test trajectory.
 
     Args:
         run_name: Label of the model (error messages).
@@ -69,11 +70,11 @@ def prepare_model_for_inference(
         test_filepaths: Paths of the test trajectories.
         args: Current settings; fallback for past_steps and device when the
             checkpoint settings do not contain them. args.dt is the time
-            step of the test data (section 4.3).
+            step of the test data (`dataset_time_step`).
         model_dir: Directory of the checkpoint and its metadata file.
 
     Returns:
-        Context dictionary (see the table above).
+        Context dictionary (see the module description).
 
     Used by: evaluate_models.
     """

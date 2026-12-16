@@ -1,4 +1,4 @@
-r"""### 3.4 Basal-melt input.
+r"""Basal-melt input.
 
 Channel 6 of the stored fields holds the **melt forcing** of the step t → t+1: the quantity that drives the basal melt, for example a tuning parameter (`meltfac`) or an ocean forcing (`T_deep`), scaled linearly to [0, 1]. Its name and scaling are file attributes (`melt_forcing_name`, `melt_forcing_scaling_json`; the older names `melt_parameter_name` and `melt_parameter_scaling_json` are also read, `melt_forcing_attribute`). `args.melt_input` decides what the model receives in this channel:
 
@@ -64,10 +64,10 @@ def read_json_attribute(attributes, key, default):
 
 
 def melt_input_mode(value):
-    """Return the canonical melt input mode.
+    """Return the canonical melt input mode of a setting value.
 
-    Return the canonical melt input mode ("forcing" or "field") of a setting
-    value. None means "forcing"; the older name "parameter" is accepted.
+    The mode is "forcing" or "field". None means "forcing"; the older name
+    "parameter" is accepted.
 
     Used by: prepare_args, set_sequence_melt_input.
     """
@@ -82,11 +82,10 @@ def melt_input_mode(value):
 
 
 def melt_forcing_attribute(attrs, key):
-    """Return the global attribute melt_forcing_<key>.
+    """Return the global attribute melt_forcing_<key> of a trajectory file.
 
-    Return the global attribute melt_forcing_<key> of a trajectory file
-    (key: "name" or "scaling_json"), or the older name melt_parameter_<key>;
-    None when neither is present.
+    The key is "name" or "scaling_json". The older name melt_parameter_<key>
+    is also read; None is returned when neither is present.
 
     Used by: trajectory_format_problems, load_trajectory_sequence,
     sequence_melt_law.
@@ -103,9 +102,9 @@ def melt_forcing_attribute(attrs, key):
 def ocean_profile_from_attributes(attrs):
     """Return the ocean-profile constants of the quadratic T_deep law.
 
-    Return the ocean-profile constants of the quadratic T_deep law as a
-    tensor [4] in the key order of DEFAULT_OCEAN_PROFILE: the values in the
-    file attribute ocean_profile_json where given, otherwise the defaults.
+    The result is a tensor [4] in the key order of DEFAULT_OCEAN_PROFILE: the
+    values in the file attribute ocean_profile_json where given, otherwise
+    the defaults.
 
     Used by: load_trajectory_sequence.
     """
@@ -122,7 +121,7 @@ def mismip_melt(
 ):
     """Compute the MISMIP+ basal melt [m/yr].
 
-    Compute the MISMIP+ basal melt [m/yr] as in Kori-ULB (SubShelfMelt.m, meltfunc 10):
+    The formula is that of Kori-ULB (SubShelfMelt.m, meltfunc 10):
         melt = 0.2 tanh((HB - B) / 75) max(-100 - HB, 0) * meltfac
 
     with HB the ice base, B the bed and HB - B the water column under the
@@ -154,9 +153,9 @@ def quadratic_tdeep_melt(
     rho_ice=RHO_ICE,
     rho_ocean=RHO_OCEAN,
 ):
-    """Compute the quadratic local basal melt.
+    """Compute the quadratic local basal melt [m/yr] with a T_deep ocean profile.
 
-    Compute the quadratic local basal melt [m/yr] as in Kori-ULB (SubShelfMelt.m, meltfunc 2) with an ocean profile that is linear in depth down to profile_depth D (KoriULB_tdeep_seeds.m):
+    The formula is that of Kori-ULB (SubShelfMelt.m, meltfunc 2), with an ocean profile that is linear in depth down to profile_depth D (KoriULB_tdeep_seeds.m):
         T(z) = T0 + (T_deep - T0) min(-z, D) / D
         S(z) = S0 + dS min(-z, D) / D
         Tf   = lambda1 S + lambda2 + lambda3 HB
@@ -260,7 +259,10 @@ def melt_input_values(
 
 
 def update_melt_input(snapshot, data, scaled_forcing):
-    """Set the melt input channel of a snapshot [N, F] in place, after its thickness and HAF have been updated (training noise, rollout step).
+    """Set the melt input channel of a snapshot [N, F] in place.
+
+    The function is called after the thickness and HAF of the snapshot have
+    been updated (training noise, rollout step).
 
     Args:
         snapshot: Node features of one time step [N, F]; modified in place.

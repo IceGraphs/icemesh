@@ -1,4 +1,4 @@
-"""### 3.10b Metadata files.
+"""Metadata files.
 
 **Metadata file.** Every checkpoint `<name>.pt` has one metadata file `<name>_metadata.nc`:
 
@@ -30,7 +30,9 @@ from icemesh.nb_utilities import objectview
 
 
 def model_metadata_path(model_dir, checkpoint_file):
-    """Return the path of the metadata file <name>_metadata.nc of a checkpoint file <name>.pt.
+    """Return the path of the metadata file of a checkpoint file.
+
+    For <name>.pt the metadata file is <name>_metadata.nc.
 
     Used by: train, load_model_metadata, required_model_metadata.
     """
@@ -40,8 +42,9 @@ def model_metadata_path(model_dir, checkpoint_file):
 def describe_dataset(dataset):
     """Summarize a TrajectoryWindowDataset for the metadata file.
 
-    Numbers of trajectories, seeds and samples, trajectories per parameterization,
-    window settings, mesh size, years, value ranges and file names.
+    The summary contains the numbers of trajectories, seeds and samples, the
+    trajectories per parameterization, window settings, mesh size, years, value
+    ranges and file names.
 
     Returns:
         Dictionary, or None for an empty or missing dataset.
@@ -65,6 +68,7 @@ def describe_dataset(dataset):
     }
 
     def value_range(channel):
+        """Return the minimum and maximum of one field channel over all trajectories."""
         return [
             float(min(s["fields"][..., channel].min() for s in sequences)),
             float(max(s["fields"][..., channel].max() for s in sequences)),
@@ -104,7 +108,8 @@ def describe_dataset(dataset):
 def input_feature_names(dataset):
     """Return the names of the model input channels of a TrajectoryWindowDataset.
 
-    Return physical fields, then static encodings, or an empty list.
+    The physical fields come first, then the static encodings. An empty list
+    is returned when the dataset holds no trajectories.
 
     Used by: train.
     """
@@ -122,7 +127,7 @@ def input_feature_names(dataset):
 def save_model_metadata(
     path, args, stats_list, feature_names=None, datasets=None, training=None
 ):
-    """Write the metadata file of a checkpoint (see the table above).
+    """Write the metadata file of a checkpoint (see the module description).
 
     Args:
         path: Destination <name>_metadata.nc.
@@ -137,6 +142,7 @@ def save_model_metadata(
     mean_x, std_x, mean_edge, std_edge, mean_y, std_y, counts = stats_list
 
     def values(tensor):
+        """Convert a tensor to a float64 NumPy array on the CPU."""
         return np.asarray(tensor.detach().cpu().numpy(), dtype=np.float64)
 
     settings = {
@@ -201,6 +207,7 @@ def load_model_metadata(model_dir, checkpoint_file):
         dataset = open_dataset.load()
 
     def tensor(name):
+        """Read one variable of the metadata file as a float32 tensor."""
         return torch.tensor(dataset[name].values, dtype=torch.float32)
 
     return {

@@ -1,10 +1,10 @@
-r"""### 3.11 Losses, validation and training.
+r"""Losses, validation and training.
 
 **Loss.** For a batch, the model predicts the normalized targets. The loss terms are:
 
 - *Data loss:* weighted RMSE between the normalized prediction and the normalized target, $L_\mathrm{data} = \sqrt{\overline{w_c\,(\hat y_c - y_c)^2}}$, with the output weights $w$ of `u`, `v`, `h` scaled to a mean of 1 (`normalized_output_weights`). Lower velocity weights keep the year-to-year velocity jumps of the simulations from dominating the loss.
-- *Physics loss* (`lambda_phys > 0`): RMSE of the continuity residual of section 3.5, scaled by `std(dh/dt)`.
-- *Rollout loss* (`lambda_rollout > 0`): weighted RMSE of the scaled state errors over `rollout_steps` autoregressive steps (section 3.6).
+- *Physics loss* (`lambda_phys > 0`): RMSE of the continuity residual of `nb_mesh_operators`, scaled by `std(dh/dt)`.
+- *Rollout loss* (`lambda_rollout > 0`): weighted RMSE of the scaled state errors over `rollout_steps` autoregressive steps (`nb_targets`).
 
 $$
 L_\mathrm{total} = L_\mathrm{data} + \lambda_\mathrm{phys}\,L_\mathrm{physics} + \lambda_\mathrm{rollout}\,L_\mathrm{rollout}
@@ -21,7 +21,7 @@ All three terms are backpropagated when their weight is positive.
 5. When the validation total loss improves, save the weights (`<name>.pt`) and the metadata file.
 6. Print the epoch summary and step the learning-rate scheduler (the plateau scheduler uses the validation total loss).
 
-Before the first epoch, the physics loss floor of the training and validation data is printed (section 3.5). After training, the metadata file is updated with the final training information and the loss histories are written to `<name>_training_results.npz`:
+Before the first epoch, the physics loss floor of the training and validation data is printed (`nb_mesh_operators`). After training, the metadata file is updated with the final training information and the loss histories are written to `<name>_training_results.npz`:
 
 | Key | Content |
 |---|---|
@@ -65,11 +65,10 @@ from icemesh.nb_targets import velocity_target_mode
 
 
 def normalized_output_weights(args, device):
-    """Give the normalized output weights.
+    """Return the weights of u, v and h in the data and rollout loss.
 
-    Return the weights of u, v and h in the data and rollout loss
-    (args.output_weights, default equal weights), scaled to a mean of 1 so
-    that the loss stays on the scale of the unweighted loss.
+    The weights are args.output_weights (default: equal weights), scaled to a
+    mean of 1 so that the loss stays on the scale of the unweighted loss.
 
     Used by: train.
     """
@@ -93,7 +92,7 @@ def compute_training_stats(train_dataset, args):
     Returns:
         [mean_x, std_x, mean_edge, std_edge, mean_y, std_y, counts].
 
-    Used by: section 4.4.
+    Used by: normalize_data.
     """
     stats_list = list(compute_stats(data_list=train_dataset))
 
@@ -118,8 +117,8 @@ def loss_terms(
 ):
     """Compute the loss terms of one batch.
 
-    The loss is the squared errors (for the epoch
-    accumulation) and the RMSE losses (for backpropagation).
+    The result holds the squared errors (for the epoch accumulation) and the
+    RMSE losses (for backpropagation).
 
     The terms are built in the order data, physics, rollout, the same order
     as in the original training loop.
@@ -188,10 +187,10 @@ def loss_terms(
 
 
 class LossAccumulator:
-    """Accumulate squared errors.
+    """Accumulate squared errors over all batches of an epoch.
 
-    Accumulate squared errors over all batches of an epoch and convert them
-    to RMSE losses. The data and rollout errors are weighted with the output
+    The accumulated errors are converted to RMSE losses. The data and rollout
+    errors are weighted with the output
     weights; the data loss per output channel is unweighted.
 
     Used by: train, validate.
@@ -229,9 +228,9 @@ class LossAccumulator:
             self.rollout_count += se_rollout.numel()
 
     def losses(self, lambda_phys, lambda_rollout):
-        """Get losses.
+        """Return the epoch losses.
 
-        Return (data loss, physics loss, rollout loss, total loss, data loss
+        The tuple is (data loss, physics loss, rollout loss, total loss, data loss
         per output channel). Missing physics or rollout terms are 0; the
         total loss only includes terms with a positive weight.
         """
@@ -282,8 +281,8 @@ def validate(
 ):
     """Evaluate the model on a validation loader.
 
-    Data loss, physics loss and
-    rollout loss over all batches, the total loss with the training weights,
+    The result holds the data loss, physics loss and rollout loss over all
+    batches, the total loss with the training weights,
     and the unweighted data loss per output. No noise is added and no
     gradients are computed.
 
@@ -362,7 +361,7 @@ def train(
     results_dir,
     test_dataset=None,
 ):
-    """Train the model selected by `args` (see the description above).
+    """Train the model selected by `args` (see the module description).
 
     The best model according to the validation total loss is saved to
     args.checkpoint_dir as <name>.pt together with <name>_metadata.nc; the
@@ -382,7 +381,7 @@ def train(
         (validation total losses, training total losses, best model, best
         validation total loss, validation DataLoader).
 
-    Used by: section 5.
+    Used by: run_training.
     """
     # Checkpoint files: args.model_name, or the automatic name
     model_name = checkpoint_name(args)
@@ -478,9 +477,10 @@ def train(
     start_time = time.monotonic()
 
     def training_summary(epoch):
-        """Training information stored in the metadata file."""
+        """Return the training information stored in the metadata file."""
 
         def last(name):
+            """Return the last value of a loss history, or None when it is empty."""
             return float(history[name][-1]) if history[name] else None
 
         return {
@@ -721,9 +721,11 @@ def train(
 
 
 def run_training(args, device, train_dataset, val_dataset, test_dataset, stats_list):
-    """## 5. Training.
+    """Train the configured model and print the best losses (training mode only).
 
-    Trains the configured model (section 3.11) in training mode and prints a summary per epoch. The best checkpoint is written to `MODEL_DIR/<model_name>.pt` with its metadata file, and the loss histories to `TRAINING_RESULTS_DIR/training_results/<model_name>_training_results.npz`. In test mode this cell does nothing.
+    `train` prints a summary per epoch. The best checkpoint is written to `MODEL_DIR/<model_name>.pt` with its metadata file, and the loss histories to `TRAINING_RESULTS_DIR/training_results/<model_name>_training_results.npz`. In test mode the function does nothing.
+
+    Used by: training and testing notebook (training cell).
     """
     if RUN_MODE == "train":
         val_losses, train_losses, best_model, best_val_loss, val_loader = train(

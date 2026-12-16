@@ -1,6 +1,6 @@
-"""### 3.1.a Constants.
+"""Constants.
 
-**Feature layout.** The first eight channels of a node feature vector are the physical fields below, in this order. The same positions are used in `data.x` and in the `fields` variable of the trajectory files. The rollouts overwrite channels by position, so the order is fixed. Categorical one-hot channels follow the physical fields (section 3.2).
+**Feature layout.** The first eight channels of a node feature vector are the physical fields below, in this order. The same positions are used in `data.x` and in the `fields` variable of the trajectory files. The rollouts overwrite channels by position, so the order is fixed. Categorical one-hot channels follow the physical fields (`nb_node_encoding`).
 
 | Index | Constant | Field | Unit |
 |---|---|---|---|
@@ -10,7 +10,7 @@
 | 3 | `BED_IDX` | bedrock elevation | m |
 | 4 | `SURFACE_IDX` | surface elevation | m |
 | 5 | `SMB_IDX` | surface mass balance of the step t → t+1 | m/yr |
-| 6 | `MELT_IDX` | basal-melt input of the step t → t+1 (section 3.4) | – or m/yr |
+| 6 | `MELT_IDX` | basal-melt input of the step t → t+1 (`nb_basal_melt`) | – or m/yr |
 | 7 | `HAF_IDX` | height above flotation | m |
 
 The physical constants are those of Kori-ULB (`par.rho`, `par.rhow`). They are used to recompute the surface elevation and the height above flotation from the thickness.

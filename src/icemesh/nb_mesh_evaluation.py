@@ -11,9 +11,9 @@ from icemesh.nb_targets import height_above_flotation
 
 
 def barycentric_interpolate(node_values, vertex_index, barycentric_weights):
-    """Interpolate node values [N] or [N, F] to evaluation points with barycentric weights.
+    """Interpolate node values [N] or [N, F] to evaluation points.
 
-    On the device of `node_values`.
+    The barycentric weights are applied on the device of `node_values`.
 
     Args:
         node_values: Values at the model nodes.
@@ -81,7 +81,7 @@ def barycentric_interpolate_time_series(node_values, vertex_index, barycentric_w
 def area_weighted_mean(values, point_area_weights):
     """Compute the area-weighted mean.
 
-    Over the first dimension (evaluation points) of `values`, with weights normalized to a sum of one.
+    The mean is taken over the first dimension (evaluation points) of `values`, with weights normalized to a sum of one.
 
     Used by: calculate_area_weighted_errors.
     """
@@ -102,7 +102,7 @@ def area_weighted_mean(values, point_area_weights):
 def calculate_area_weighted_errors(prediction, target, point_area_weights):
     """Compute pointwise and area-weighted errors of one time step [P, F].
 
-    On the device and in the dtype of the inputs.
+    The errors are computed on the device and in the dtype of the inputs.
 
     Returns:
         Dictionary with squared_error [P, F], absolute_error [P, F], rmse [F]
@@ -125,7 +125,7 @@ def calculate_area_weighted_errors(prediction, target, point_area_weights):
 def area_weighted_errors_over_points(prediction, target, point_area_weights):
     """Compute pointwise and area-weighted errors of a time series [T, P, F].
 
-    In float64 on the CPU.
+    The errors are computed in float64 on the CPU.
 
     Returns:
         (squared error [T, P, F], absolute error [T, P, F], area-weighted
@@ -166,7 +166,7 @@ def area_weighted_errors_over_points(prediction, target, point_area_weights):
     return squared_error, absolute_error, area_weighted_rmse, area_weighted_mae
 
 
-# Regions of the per-region errors (section 3.12), in this order in the result arrays
+# Regions of the per-region errors (`nb_testing`), in this order in the result arrays
 EVALUATION_REGIONS = ("grounded", "grounding_line", "floating")
 
 
@@ -187,8 +187,8 @@ def thickness_above_flotation(bed, h):
 def centreline_grounding_line(h, bed, points, tolerance=1.0):
     """Return the grounding-line position along the centreline for every time step.
 
-    These include: the first transition from grounded (HAF > 0) to floating ice when
-    moving in +x along the nodes with the smallest y, linearly interpolated
+    The position is the first transition from grounded (HAF > 0) to floating ice
+    when moving in +x along the nodes with the smallest y, linearly interpolated
     between the two nodes. NaN when the centreline has no such transition.
 
     Args:
@@ -228,8 +228,8 @@ def centreline_grounding_line(h, bed, points, tolerance=1.0):
 def integrated_ice_quantities(h, bed, points, point_area_weights):
     """Compute the integrated quantities of every time step at the reference nodes.
 
-    These include: volume above flotation (sum of area times thickness above
-    flotation), grounded area (HAF > 0) and the centreline grounding-line
+    The quantities are the volume above flotation (sum of area times thickness
+    above flotation), the grounded area (HAF > 0) and the centreline grounding-line
     position. Volumes and areas refer to the modelled domain.
 
     Args:
@@ -262,7 +262,7 @@ def integrated_ice_quantities(h, bed, points, point_area_weights):
 def evaluation_region_masks(h, bed, points, band):
     """Assign every reference node to one region per time step, from the true state.
 
-    These include: "grounding_line" (within `band` metres of a node of the opposite
+    The regions are "grounding_line" (within `band` metres of a node of the opposite
     kind, grounded or floating), "grounded" (HAF > 0, outside the band) and
     "floating" (outside the band). Without grounding line the band is empty.
 
@@ -337,10 +337,11 @@ def area_weighted_region_errors(prediction, target, point_area_weights, region_m
 def evaluation_metrics(
     prediction, target, bed, points, point_area_weights, region_masks
 ):
-    """Compute the comparison metrics of predicted states against the true states at the reference nodes.
+    """Compute the metrics of predicted states against the true states.
 
-    These include: area-weighted RMSE and MAE of u, v, h over
-    the whole domain and per region, and the integrated quantities of the
+    The metrics are evaluated at the reference nodes: area-weighted RMSE and
+    MAE of u, v, h over the whole domain and per region, and the integrated
+    quantities of the
     predicted thickness. Used in the same way for the model, the
     interpolation floor and the baselines, so that all are comparable.
 
@@ -381,10 +382,9 @@ def evaluation_metrics(
 
 
 def reference_quantities(target, bed, points, point_area_weights, region_masks):
-    """Give the reference quantities.
+    """Return the true integrated quantities and region areas per time step.
 
-    Return the true integrated quantities and the area of every region per
-    time step, for comparison with evaluation_metrics.
+    They are compared with the results of evaluation_metrics.
 
     Returns:
         Dictionary with volume_above_flotation, grounded_area,
@@ -404,7 +404,7 @@ def reference_quantities(target, bed, points, point_area_weights, region_masks):
 def constant_tendency_states(current, previous, steps=None):
     """Return the constant-tendency baseline.
 
-    This is the last observed change current - previous is continued. Without `steps` one step ahead
+    The last observed change (current - previous) is continued. Without `steps` one step ahead
     (current + change, per time step); with `steps` the rollout
     current + k * change for k = 1 ... steps. Negative thickness is set to 0.
 

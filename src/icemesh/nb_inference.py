@@ -1,10 +1,10 @@
-"""### 3.13 Single-step and rollout evaluation.
+"""Single-step and rollout evaluation.
 
 **Single-step** (`evaluate_single_step_trajectory`). Every sample of a test trajectory is predicted from its true input state: one prediction of `y`, and the next state from the prediction (forward Euler, or the velocities themselves for `velocity_target = "state"`). Five untimed warm-up passes precede the measurements; the runtime of every step includes the forward pass, the unnormalization and the state update, with CUDA synchronization before and after.
 
-**Rollout** (`evaluate_rollout_trajectory`). Starting from the input history of the first sample, the model is applied to its own predictions until the end of the trajectory. After every step the next input snapshot is built as during training (section 3.6): predicted `u`, `v`, `h`, the prescribed forcing of the next step, recomputed surface, HAF and melt input. Errors are stored at every step, together with a grounding-line diagnostic `s - h - b`, which is zero on grounded ice and positive on floating ice, and the mass-balance residual of the predicted and the true step. Trajectories with fewer than two samples are skipped.
+**Rollout** (`evaluate_rollout_trajectory`). Starting from the input history of the first sample, the model is applied to its own predictions until the end of the trajectory. After every step the next input snapshot is built as during training (`nb_targets`): predicted `u`, `v`, `h`, the prescribed forcing of the next step, recomputed surface, HAF and melt input. Errors are stored at every step, together with a grounding-line diagnostic `s - h - b`, which is zero on grounded ice and positive on floating ice, and the mass-balance residual of the predicted and the true step. Trajectories with fewer than two samples are skipped.
 
-Both functions evaluate the errors at the original regular nodes (section 3.12), add the interpolation floor, the baselines (single-step: persistence and constant tendency; rollout: constant tendency), the errors per region and the integrated quantities, and return the result dictionary plus the total, mean and standard deviation of the runtime per step. `evaluate_models` runs one of them for every checkpoint and test trajectory, writes one result file per pair and prints the runtimes. The contents of the result files are listed in section 6.
+Both functions evaluate the errors at the original regular nodes (`nb_testing`), add the interpolation floor, the baselines (single-step: persistence and constant tendency; rollout: constant tendency), the errors per region and the integrated quantities, and return the result dictionary plus the total, mean and standard deviation of the runtime per step. `evaluate_models` runs one of them for every checkpoint and test trajectory, writes one result file per pair and prints the runtimes. The contents of the result files are listed in the Testing section of the training and testing notebook.
 """
 
 import time
@@ -46,10 +46,10 @@ from icemesh.nb_trajectory_files import load_trajectory_for_model
 def evaluate_single_step_trajectory(
     trajectory_path, run_name, context, evaluation=None
 ):
-    """Evaluate a single step trajectory.
+    """Evaluate one model with one-step predictions on a test trajectory.
 
-    Evaluate one model on every sample of a test trajectory with one-step
-    predictions from the true input states (see the description above).
+    Every sample is predicted from its true input state (see the module
+    description).
 
     Args:
         trajectory_path: Path of the test trajectory.
@@ -62,7 +62,7 @@ def evaluate_single_step_trajectory(
         (results, total runtime, mean runtime per step, standard deviation of
         the runtime per step).
 
-    Used by: section 6.1 (through evaluate_models).
+    Used by: evaluate_models (single-step evaluation).
     """
     trajectory_path = Path(trajectory_path)
 
@@ -258,6 +258,7 @@ def evaluate_single_step_trajectory(
     )
 
     def metrics(prediction_interp):
+        """Compute the evaluation metrics of interpolated predictions."""
         return evaluation_metrics(
             prediction_interp,
             reference_next,
@@ -268,6 +269,7 @@ def evaluate_single_step_trajectory(
         )
 
     def interpolate(node_values):
+        """Interpolate a node time series to the evaluation points."""
         return barycentric_interpolate_time_series(
             node_values, vertex_index, barycentric_weights
         )
@@ -345,7 +347,9 @@ def evaluate_single_step_trajectory(
 
 
 def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=None):
-    """Evaluate one model autoregressively over a complete test trajectory (see the description above).
+    """Evaluate one model autoregressively over a complete test trajectory.
+
+    The rollout is described in the module description.
 
     Args:
         trajectory_path: Path of the test trajectory.
@@ -358,7 +362,7 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
         the runtime per step), or None when the trajectory has fewer than two
         samples.
 
-    Used by: section 6.2 (through evaluate_models).
+    Used by: evaluate_models (rollout evaluation).
     """
     trajectory_path = Path(trajectory_path)
     trajectory_name = trajectory_path.name
@@ -424,6 +428,7 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     )
 
     def interpolate(node_values):
+        """Interpolate node values of one step to the evaluation points."""
         return barycentric_interpolate(node_values, vertex_index, barycentric_weights)
 
     # Area of every model-mesh node, for the mass-balance residual
@@ -440,6 +445,7 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     records = defaultdict(list)
 
     def keep(name, tensor):
+        """Store a copy of a tensor on the CPU under the given record name."""
         records[name].append(tensor.detach().cpu())
 
     # Untimed warm-up passes (CUDA kernels, memory allocation)
@@ -661,6 +667,7 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     )
 
     def metrics(prediction_interp):
+        """Compute the evaluation metrics of interpolated predictions."""
         return evaluation_metrics(
             prediction_interp,
             reference_next,
@@ -671,6 +678,7 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
         )
 
     def interpolate_series(node_values):
+        """Interpolate a node time series to the reference-map evaluation points."""
         return barycentric_interpolate_time_series(
             node_values,
             evaluation_map["vertex_index"],
@@ -723,13 +731,13 @@ def evaluate_models(
     model_dir,
     evaluation=None,
 ):
-    """Evaluate the trained models.
+    """Evaluate every checkpoint on every test trajectory.
 
-    Evaluate every checkpoint on every test trajectory, write one result
-    file per checkpoint and trajectory, and print the runtimes.
+    One result file is written per checkpoint and trajectory, and the
+    runtimes are printed.
 
     Args:
-        models_to_test: {label: checkpoint file} (section 2).
+        models_to_test: {label: checkpoint file} (`nb_configuration`).
         evaluate_trajectory: evaluate_single_step_trajectory or
             evaluate_rollout_trajectory.
         output_dir: Directory of the result files.
@@ -740,9 +748,9 @@ def evaluate_models(
         args: Current settings (fallback values, see
             prepare_model_for_inference).
         model_dir: Directory of the checkpoints.
-        evaluation: EVALUATION settings (section 2).
+        evaluation: EVALUATION settings (`nb_configuration`).
 
-    Used by: sections 6.1 and 6.2.
+    Used by: training and testing notebook (Testing section).
     """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
