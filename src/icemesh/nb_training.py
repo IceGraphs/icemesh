@@ -41,6 +41,8 @@ import torch
 from torch_geometric.loader import DataLoader
 from tqdm import tqdm
 from icemesh.nb_checkpoints import checkpoint_name
+from icemesh.nb_configuration import RUN_MODE
+from icemesh.nb_configuration import TRAINING_RESULTS_DIR
 from icemesh.nb_constants import STATE_CHANNELS
 from icemesh.nb_mesh_operators import continuity_residual
 from icemesh.nb_mesh_operators import physics_loss_floor
@@ -716,3 +718,28 @@ def train(
         best_validation_loss,
         validation_loader,
     )
+
+
+def run_training(args, device, train_dataset, val_dataset, test_dataset, stats_list):
+    """## 5. Training.
+
+    Trains the configured model (section 3.11) in training mode and prints a summary per epoch. The best checkpoint is written to `MODEL_DIR/<model_name>.pt` with its metadata file, and the loss histories to `TRAINING_RESULTS_DIR/training_results/<model_name>_training_results.npz`. In test mode this cell does nothing.
+    """
+    if RUN_MODE == "train":
+        val_losses, train_losses, best_model, best_val_loss, val_loader = train(
+            train_dataset=train_dataset,
+            validation_dataset=val_dataset,
+            device=device,
+            stats_list=stats_list,
+            args=args,
+            results_dir=TRAINING_RESULTS_DIR,
+            test_dataset=test_dataset,
+        )
+
+        print(f"Best validation total loss: {best_val_loss:.6g}")
+        print(f"Minimum training total loss: {min(train_losses):.6g}")
+        print(
+            f"Checkpoint: {Path(args.checkpoint_dir) / (checkpoint_name(args) + '.pt')}"
+        )
+    else:
+        print("RUN_MODE is 'test': training is skipped.")
