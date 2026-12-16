@@ -8,6 +8,7 @@ from icemesh.config import Config
 
 @pytest.fixture
 def config_parameters():
+    """Return sample data and model settings."""
     return {
         "data": {
             "root_dir": ".",

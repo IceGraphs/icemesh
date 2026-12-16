@@ -1,15 +1,43 @@
-# Used by test_wavi_to_mesh.py
+# Used by test_icegraph_model.py
 data:
   root_dir: /storage/IceGraphs/data/IceGraph
-  wavi_outputs_subdir: WAVI_simulations/8_km_lhs/training_datasets/tests
-  wavi_checkpoints_subdir: WAVI_simulations/8_km_lhs/training_datasets/checkpoints
   mesh_subdir: preprocessed_datasets_test
-  mesh_gt_subdir: preprocessed_datasets
+  model_subdir: results_test/best_models
+  checkpoint_subdir: results_test/checkpoints
+  train_subdir: results_test/training
+  test_subdir: results_test/testing
+  pretrained_filename: mMGN_nl4_bs8_hd56_ep100_optadam_schnone_ds7_dr0.5_wd0.0001_lr0.0001_ot0.0001_min_lr1e-08_tr0.8_k0_shT_enc2_dec2_proc2_mtt3600_td320_datasets_with_noise.pt
+
 model:
   delta_time: 1.0
   history_size: 0
-  use_node_types: False
-  num_node_types: 3
-  node_type_interior: 0
-  node_type_left_no_slip: 1
-  node_type_free_slip: 2
+  
+  model_type: MGN
+  num_layers: 4
+  batch_size: 8
+  hidden_dim: 56
+  epochs: 5
+  opt: adam
+  opt_scheduler: none
+  opt_decay_step: 7
+  opt_decay_rate: 0.5
+  opt_threshold: 1e-4
+  min_lr: 1e-8
+  weight_decay: 1e-4
+  lr: 1e-4
+  train_ratio: 0.8
+  validation_ratio: 0.1
+  k: 0
+  sigma_noise: 1e-3
+  encoder_depth: 2
+  decoder_depth: 2
+  processor_depth: 2  
+  kernel: 2       # Must be odd (!?)
+  dropout: 0.1
+  device: cuda
+  use_layernorm: True
+  use_weighted_loss: True
+  max_train_time: 1800
+  train_dataset: 64traj_lhs
+  shuffle: True
+  resume_from_weights: False

@@ -4,33 +4,29 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel
 
+
 class DataConfig(BaseModel):
+    """Paths to simulation data and preprocessed meshes."""
+
     root_dir: Path = "."  # All other data paths are relative to this root directory.
-    wavi_trajectories_subdir: Path = "WAVI_simulations/trajectories"
+    wavi_outputs_subdir: Path = "WAVI_simulations/outputs"
     wavi_checkpoints_subdir: Path = "WAVI_simulations/checkpoints"
     mesh_subdir: Path = "preprocessed_datasets"
     mesh_gt_subdir: Path = "preprocessed_datasets"
 
 
 class ModelConfig(BaseModel):
+    """Timestep, history, and node-type settings for mesh datasets."""
+
     delta_time: float = 1.0  # Time delta between files used for finite-difference targets.   #TODO(tvl) rem Note: 'dt' in orig notebooks.
     history_size: int = (
         0  # Additional timesteps besides current to include in input.   #TODO(tvl) rem Note: 'k' in original notebooks.
     )
-    future_size: int = 0
-    use_node_types: bool = False
+    use_node_types: bool = False  # If True, compute and return one-hot node-type encodings.
     num_node_types: int = 3
     node_type_interior: int = 0
-    node_type_free_slip: int = 1
-    node_type_left_no_slip: int = 2
-    selected_features_x: list = []
-    use_thickness_filter: bool = True
-    minimum_thickness: float = 50.0
-    delaunay_edge_factor: float = 1.5
-    file_prefix: str = ""
-    coordinate_units: str = "m"
-    time_units: str = "years"
-    overwrite: bool = False
+    node_type_left_no_slip: int = 1
+    node_type_free_slip: int = 2
 
 
 class Config(BaseModel):
