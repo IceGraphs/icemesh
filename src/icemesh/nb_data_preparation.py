@@ -73,14 +73,18 @@ def prepare_split_data(args):
         train_files, val_files = [], []
 
     # The split is saved in the metadata file of the checkpoint (args_json)
-    args.data_split = dict(data_split, train=train_files, validation=val_files, test=test_files)
+    args.data_split = dict(
+        data_split, train=train_files, validation=val_files, test=test_files
+    )
 
     # File names are relative to DATASET_DIR
     test_filepaths = [DATASET_DIR / filename for filename in test_files]
 
     # Basal-melt parameterizations from the data (training files; test mode: test files)
     parameterization_files = train_files if RUN_MODE == "train" else test_files
-    found_parameterizations = configure_parameterizations(args, [DATASET_DIR / name for name in parameterization_files])
+    found_parameterizations = configure_parameterizations(
+        args, [DATASET_DIR / name for name in parameterization_files]
+    )
 
     print(
         f"Parameterizations in the data: {found_parameterizations or 'not specified'} "
@@ -154,7 +158,9 @@ def load_data(args, train_files, val_files, test_files):
         ("Test", test_dataset),
     ):
         if split_dataset is not None:
-            print(f"{split_name}: {len(split_dataset)} samples from {len(split_dataset.sequences)} trajectories")
+            print(
+                f"{split_name}: {len(split_dataset)} samples from {len(split_dataset.sequences)} trajectories"
+            )
 
     device = resolve_device(args.device)
     print(f"\nTime step (snapshot_interval_years): {args.dt:g} years")
@@ -195,8 +201,14 @@ def compute_model_summary(args, device, train_dataset, test_dataset):
         device,
     )
 
-    total_parameters = sum(parameter.numel() for parameter in summary_model.parameters())
-    trainable_parameters = sum(parameter.numel() for parameter in summary_model.parameters() if parameter.requires_grad)
+    total_parameters = sum(
+        parameter.numel() for parameter in summary_model.parameters()
+    )
+    trainable_parameters = sum(
+        parameter.numel()
+        for parameter in summary_model.parameters()
+        if parameter.requires_grad
+    )
 
     print(f"Total parameters:     {total_parameters:,}")
     print(f"Trainable parameters: {trainable_parameters:,}")
@@ -209,16 +221,18 @@ def prepare_data():
     """
     args = check_settings()
     train_files, val_files, test_files, test_filepaths = prepare_split_data(args=args)
-    train_dataset, val_dataset, test_dataset, device = load_data(args, train_files, val_files, test_files)
+    train_dataset, val_dataset, test_dataset, device = load_data(
+        args, train_files, val_files, test_files
+    )
     stats_list = normalize_data(args, train_dataset)
     compute_model_summary(args, device, train_dataset, test_dataset)
 
     return (
         args,
         device,
-        test_filepaths,
         train_dataset,
         val_dataset,
         test_dataset,
+        test_filepaths,
         stats_list,
     )
