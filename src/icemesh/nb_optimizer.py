@@ -40,18 +40,26 @@ def build_optimizer(args, params):
     elif args.opt == "radam":
         optimizer = optim.RAdam(trainable_params, lr=args.lr, weight_decay=weight_decay)
     elif args.opt == "sgd":
-        optimizer = optim.SGD(trainable_params, lr=args.lr, momentum=0.95, weight_decay=weight_decay)
+        optimizer = optim.SGD(
+            trainable_params, lr=args.lr, momentum=0.95, weight_decay=weight_decay
+        )
     elif args.opt == "rmsprop":
-        optimizer = optim.RMSprop(trainable_params, lr=args.lr, weight_decay=weight_decay)
+        optimizer = optim.RMSprop(
+            trainable_params, lr=args.lr, weight_decay=weight_decay
+        )
     elif args.opt == "adagrad":
-        optimizer = optim.Adagrad(trainable_params, lr=args.lr, weight_decay=weight_decay)
+        optimizer = optim.Adagrad(
+            trainable_params, lr=args.lr, weight_decay=weight_decay
+        )
     else:
         raise ValueError(f"Unsupported optimizer: {args.opt}")
 
     if args.opt_scheduler == "none":
         scheduler = None
     elif args.opt_scheduler == "step":
-        scheduler = optim.lr_scheduler.StepLR(optimizer, step_size=args.opt_decay_step, gamma=args.opt_decay_rate)
+        scheduler = optim.lr_scheduler.StepLR(
+            optimizer, step_size=args.opt_decay_step, gamma=args.opt_decay_rate
+        )
     elif args.opt_scheduler == "cos":
         scheduler = optim.lr_scheduler.CosineAnnealingLR(
             optimizer,

@@ -19,10 +19,10 @@ class ModelConfig(BaseModel):
     """Timestep, history, and node-type settings for mesh datasets."""
 
     delta_time: float = 1.0  # Time delta between files used for finite-difference targets.   #TODO(tvl) rem Note: 'dt' in orig notebooks.
-    history_size: int = (
-        0  # Additional timesteps besides current to include in input.   #TODO(tvl) rem Note: 'k' in original notebooks.
+    history_size: int = 0  # Additional timesteps besides current to include in input.   #TODO(tvl) rem Note: 'k' in original notebooks.
+    use_node_types: bool = (
+        False  # If True, compute and return one-hot node-type encodings.
     )
-    use_node_types: bool = False  # If True, compute and return one-hot node-type encodings.
     num_node_types: int = 3
     node_type_interior: int = 0
     node_type_left_no_slip: int = 1
@@ -55,5 +55,7 @@ class Config(BaseModel):
             try:
                 config_dict = yaml.safe_load(f)
             except yaml.YAMLError as exception:
-                raise SyntaxError(f"Error parsing config file {config_file}.") from exception
+                raise SyntaxError(
+                    f"Error parsing config file {config_file}."
+                ) from exception
         return cls(**config_dict)

@@ -50,7 +50,9 @@ from pathlib import Path
 # ROOT_DIR = Path("C:/storage/IceGraph")
 ROOT_DIR = Path("/storage/IceGraphs/data/icegraph-kori-tdeep")
 # DATASET_DIR = ROOT_DIR / "preprocessed_datasets" / "kori_tdeep_v5"   # train: all trajectories (split by SPLIT); test: only test trajectories
-DATASET_DIR = ROOT_DIR / "kori_tdeep_v5"  # train: all trajectories (split by SPLIT); test: only test trajectories
+DATASET_DIR = (
+    ROOT_DIR / "kori_tdeep_v5"
+)  # train: all trajectories (split by SPLIT); test: only test trajectories
 MODEL_DIR = ROOT_DIR / "best_models"  # checkpoints (.pt) and metadata (_metadata.nc)
 TRAINING_RESULTS_DIR = ROOT_DIR / "results" / "training"
 TESTING_RESULTS_DIR = ROOT_DIR / "results" / "testing"
@@ -63,7 +65,9 @@ RUN_MODE = "train"
 # -----------------------------------------------------------------------------
 # File selection and data split (training mode; section 2 and introduction, "Data split")
 # -----------------------------------------------------------------------------
-DATASET_PATTERN = "koriulb_2km_dt1_"  # file-name filter (fnmatch, "*" is appended); "": all .nc files
+DATASET_PATTERN = (
+    "koriulb_2km_dt1_"  # file-name filter (fnmatch, "*" is appended); "": all .nc files
+)
 
 SPLIT = {
     "mode": "per_group",  # "per_group" or "random"
@@ -106,7 +110,11 @@ CONFIG = {
     "mixed_precision": True,  # bf16 autocast for the forward passes on CUDA devices
     "shuffle": True,  # shuffle the training samples every epoch
     # Losses
-    "output_weights": [5.0, 5.0, 1.0],  # weights of u, v and h in the data and rollout loss (scaled to a mean of 1)
+    "output_weights": [
+        5.0,
+        5.0,
+        1.0,
+    ],  # weights of u, v and h in the data and rollout loss (scaled to a mean of 1)
     "lambda_phys": 0.0,  # weight of the continuity-equation loss; 0 disables it
     "lambda_rollout": 0.0,  # weight of the rollout loss; 0 disables it
     "rollout_steps": 5,  # future steps per sample (rollout loss and validation rollout); at least 1

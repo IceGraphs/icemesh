@@ -55,7 +55,9 @@ def resolve_model_past_steps(model_args, fallback_past_steps):
     return int(fallback_past_steps)
 
 
-def prepare_model_for_inference(run_name, checkpoint_file, test_filepaths, args, model_dir):
+def prepare_model_for_inference(
+    run_name, checkpoint_file, test_filepaths, args, model_dir
+):
     """Restore one saved model for single-step or rollout testing (see the description above).
 
     The input and output dimensions are taken from the
@@ -78,7 +80,9 @@ def prepare_model_for_inference(run_name, checkpoint_file, test_filepaths, args,
     # Settings of the checkpoint (metadata file)
     model_args = load_model_args(model_dir, checkpoint_file)
 
-    past_steps = resolve_model_past_steps(model_args=model_args, fallback_past_steps=args.past_steps)
+    past_steps = resolve_model_past_steps(
+        model_args=model_args, fallback_past_steps=args.past_steps
+    )
 
     if not hasattr(model_args, "past_steps"):
         model_args.past_steps = past_steps
@@ -105,13 +109,19 @@ def prepare_model_for_inference(run_name, checkpoint_file, test_filepaths, args,
     stats = load_model_stats(model_dir, model_path.name)
 
     if not isinstance(stats, (list, tuple)):
-        raise TypeError(f"The statistics file for {run_name} does not contain a list or tuple")
+        raise TypeError(
+            f"The statistics file for {run_name} does not contain a list or tuple"
+        )
 
     if len(stats) < 6:
-        raise ValueError(f"The statistics file for {run_name} contains only {len(stats)} objects")
+        raise ValueError(
+            f"The statistics file for {run_name} contains only {len(stats)} objects"
+        )
 
     # Model dimensions from one test sample
-    sample_dataset, sample_metadata = load_trajectory_for_model(test_filepaths[0], past_steps, model_args)
+    sample_dataset, sample_metadata = load_trajectory_for_model(
+        test_filepaths[0], past_steps, model_args
+    )
 
     if len(sample_dataset) == 0:
         raise ValueError(f"Sample trajectory {Path(test_filepaths[0]).name} is empty")
@@ -126,18 +136,32 @@ def prepare_model_for_inference(run_name, checkpoint_file, test_filepaths, args,
     num_output_features = int(sample.y.shape[-1])
 
     # Align the encoding blocks of the checkpoint with the channels in the data
-    match_encodings_to_data(model_args, encoding_layout_for_model(model_args, sample_metadata))
-    check_encoding_channels(sample_dataset[:1], num_encoding_channels(model_args), name=Path(test_filepaths[0]).name)
+    match_encodings_to_data(
+        model_args, encoding_layout_for_model(model_args, sample_metadata)
+    )
+    check_encoding_channels(
+        sample_dataset[:1],
+        num_encoding_channels(model_args),
+        name=Path(test_filepaths[0]).name,
+    )
 
     # Rebuild the architecture and restore the saved weights
-    model = choose_model(num_node_features, num_edge_features, num_output_features, model_args, device=device)
+    model = choose_model(
+        num_node_features,
+        num_edge_features,
+        num_output_features,
+        model_args,
+        device=device,
+    )
 
     state_dict = torch.load(model_path, map_location=device, weights_only=True)
     model.load_state_dict(state_dict)
     model.to(device)
     model.eval()
 
-    num_trainable = sum(parameter.numel() for parameter in model.parameters() if parameter.requires_grad)
+    num_trainable = sum(
+        parameter.numel() for parameter in model.parameters() if parameter.requires_grad
+    )
 
     return {
         "args": model_args,

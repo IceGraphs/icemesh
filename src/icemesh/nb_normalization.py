@@ -142,12 +142,16 @@ def normalize_node_features(x, mean_vec_x, std_vec_x, encoding_blocks):
             raise ValueError(f"The {name} block cannot have {num_channels} channels")
 
         if used and num_channels == 0:
-            raise ValueError(f"The {name} block is used, so it needs a positive number of channels")
+            raise ValueError(
+                f"The {name} block is used, so it needs a positive number of channels"
+            )
 
         C += num_channels
 
     if C >= F:
-        raise ValueError(f"{C} encoding channels leave no continuous features in {F} node features")
+        raise ValueError(
+            f"{C} encoding channels leave no continuous features in {F} node features"
+        )
 
     # Encodings are never normalized, so the statistics only need to cover the
     # continuous channels
@@ -184,4 +188,7 @@ def stats_to_device(stats_list, device):
     """
     names = ("mean_x", "std_x", "mean_edge", "std_edge", "mean_y", "std_y")
 
-    return {name: tensor.to(device) for name, tensor in zip(names, stats_list[:6], strict=True)}
+    return {
+        name: tensor.to(device)
+        for name, tensor in zip(names, stats_list[:6], strict=True)
+    }

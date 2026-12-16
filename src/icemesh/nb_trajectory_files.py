@@ -123,9 +123,13 @@ def trajectory_format_problems(dataset, args=None):
     attrs = dataset.attrs
 
     if attrs.get("format") != "trajectory_sequence":
-        problems.append(f"attribute 'format' is {attrs.get('format')!r}, expected 'trajectory_sequence'")
+        problems.append(
+            f"attribute 'format' is {attrs.get('format')!r}, expected 'trajectory_sequence'"
+        )
 
-    missing_variables = [name for name in TRAJECTORY_VARIABLES if name not in dataset.variables]
+    missing_variables = [
+        name for name in TRAJECTORY_VARIABLES if name not in dataset.variables
+    ]
     missing_attributes = [name for name in TRAJECTORY_ATTRIBUTES if name not in attrs]
 
     if missing_variables:
@@ -145,9 +149,13 @@ def trajectory_format_problems(dataset, args=None):
             problems.append(f"'{name}' has {variable.ndim} dimensions, expected {ndim}")
 
         if kind == "integer" and not np.issubdtype(variable.dtype, np.integer):
-            problems.append(f"'{name}' has type {variable.dtype}, expected an integer type")
+            problems.append(
+                f"'{name}' has type {variable.dtype}, expected an integer type"
+            )
         elif kind == "number" and not np.issubdtype(variable.dtype, np.number):
-            problems.append(f"'{name}' has type {variable.dtype}, expected a numeric type")
+            problems.append(
+                f"'{name}' has type {variable.dtype}, expected a numeric type"
+            )
 
     if problems:
         return problems
@@ -193,7 +201,11 @@ def trajectory_format_problems(dataset, args=None):
 
     decoded = {}
 
-    for name in ("field_names_json", "encoding_names_json", "selected_feature_indices_json"):
+    for name in (
+        "field_names_json",
+        "encoding_names_json",
+        "selected_feature_indices_json",
+    ):
         try:
             decoded[name] = json.loads(str(attrs[name]))
         except json.JSONDecodeError:
@@ -209,10 +221,14 @@ def trajectory_format_problems(dataset, args=None):
     selected = decoded.get("selected_feature_indices_json")
 
     if field_names is not None and len(field_names) != NUM_FIELDS:
-        problems.append(f"'field_names_json' has {len(field_names)} names, expected {NUM_FIELDS}")
+        problems.append(
+            f"'field_names_json' has {len(field_names)} names, expected {NUM_FIELDS}"
+        )
 
     if encoding_names is not None and len(encoding_names) != C:
-        problems.append(f"'encoding_names_json' has {len(encoding_names)} names, but 'encodings' has {C} channels")
+        problems.append(
+            f"'encoding_names_json' has {len(encoding_names)} names, but 'encodings' has {C} channels"
+        )
         encoding_names = None
 
     if selected is not None:
@@ -225,9 +241,9 @@ def trajectory_format_problems(dataset, args=None):
                 f"(all physical fields, in order), received {selected[:NUM_FIELDS]}"
             )
             selected = None
-        elif any(not NUM_FIELDS <= index < NUM_FIELDS + C for index in selected[NUM_FIELDS:]) or (
-            len(set(selected)) != len(selected)
-        ):
+        elif any(
+            not NUM_FIELDS <= index < NUM_FIELDS + C for index in selected[NUM_FIELDS:]
+        ) or (len(set(selected)) != len(selected)):
             problems.append(
                 f"'selected_feature_indices_json' must continue with distinct encoding indices "
                 f"between {NUM_FIELDS} and {NUM_FIELDS + C - 1}, received {selected[NUM_FIELDS:]}"
@@ -245,8 +261,14 @@ def trajectory_format_problems(dataset, args=None):
 
         bounds = scaling.get("bounds") if isinstance(scaling, dict) else None
 
-        if not (isinstance(bounds, list) and len(bounds) == 2 and all(isinstance(b, (int, float)) for b in bounds)):
-            problems.append('attribute melt_forcing_scaling_json must be a JSON object with "bounds": [min, max]')
+        if not (
+            isinstance(bounds, list)
+            and len(bounds) == 2
+            and all(isinstance(b, (int, float)) for b in bounds)
+        ):
+            problems.append(
+                'attribute melt_forcing_scaling_json must be a JSON object with "bounds": [min, max]'
+            )
 
     raw_profile = attrs.get("ocean_profile_json")
 
@@ -300,28 +322,46 @@ def trajectory_format_problems(dataset, args=None):
 
     for name, indices in (("directed_edge_index", edge_index), ("face_nodes", faces)):
         if indices.size and (indices.min() < 0 or indices.max() >= N):
-            problems.append(f"'{name}' contains node indices outside 0 ... {N - 1} (indices are 0-based)")
+            problems.append(
+                f"'{name}' contains node indices outside 0 ... {N - 1} (indices are 0-based)"
+            )
 
     if not problems and E:
         source, target = edge_index[:, 0], edge_index[:, 1]
 
         if not np.all(np.isin(target * N + source, source * N + target)):
-            problems.append("'directed_edge_index' does not contain every edge in both directions")
+            problems.append(
+                "'directed_edge_index' does not contain every edge in both directions"
+            )
 
         mesh_x = dataset["mesh_x"].values.astype(np.float64)
         mesh_y = dataset["mesh_y"].values.astype(np.float64)
         edge_attr = dataset["edge_attr"].values.astype(np.float64)
 
-        node_distance = np.hypot(mesh_x[target] - mesh_x[source], mesh_y[target] - mesh_y[source])
+        node_distance = np.hypot(
+            mesh_x[target] - mesh_x[source], mesh_y[target] - mesh_y[source]
+        )
         tolerance = 1e-3 * max(float(node_distance.mean()), 1.0)
 
-        if not np.allclose(np.abs(edge_attr[:, 0]), np.abs(mesh_x[target] - mesh_x[source]), atol=tolerance) or (
-            not np.allclose(np.abs(edge_attr[:, 1]), np.abs(mesh_y[target] - mesh_y[source]), atol=tolerance)
+        if not np.allclose(
+            np.abs(edge_attr[:, 0]),
+            np.abs(mesh_x[target] - mesh_x[source]),
+            atol=tolerance,
+        ) or (
+            not np.allclose(
+                np.abs(edge_attr[:, 1]),
+                np.abs(mesh_y[target] - mesh_y[source]),
+                atol=tolerance,
+            )
         ):
-            problems.append("'edge_attr' columns 0 and 1 do not match the coordinate differences of the edge nodes")
+            problems.append(
+                "'edge_attr' columns 0 and 1 do not match the coordinate differences of the edge nodes"
+            )
 
         if not np.allclose(edge_attr[:, 2], node_distance, atol=tolerance):
-            problems.append("'edge_attr' column 2 does not match the distance between the edge nodes")
+            problems.append(
+                "'edge_attr' column 2 does not match the distance between the edge nodes"
+            )
 
     # One-hot encodings
     encodings = dataset["encodings"].values
@@ -330,7 +370,11 @@ def trajectory_format_problems(dataset, args=None):
         problems.append("'encodings' must contain only 0 and 1")
     elif encoding_names is not None:
         blocks = [encoding_block_of(str(name)) for name in encoding_names]
-        unknown = [name for name, block in zip(encoding_names, blocks, strict=True) if block is None]
+        unknown = [
+            name
+            for name, block in zip(encoding_names, blocks, strict=True)
+            if block is None
+        ]
 
         if unknown:
             problems.append(
@@ -338,8 +382,12 @@ def trajectory_format_problems(dataset, args=None):
                 f"must use the names listed in ENCODING_BLOCK_NAMES"
             )
 
-        node_columns = [i for i, block in enumerate(blocks) if block == "num_node_types"]
-        parameterization_columns = [i for i, block in enumerate(blocks) if block == "num_parameterizations"]
+        node_columns = [
+            i for i, block in enumerate(blocks) if block == "num_node_types"
+        ]
+        parameterization_columns = [
+            i for i, block in enumerate(blocks) if block == "num_parameterizations"
+        ]
 
         if node_columns and not np.all(encodings[:, node_columns].sum(axis=1) == 1):
             problems.append("every node must have exactly one active node-type channel")
@@ -348,12 +396,16 @@ def trajectory_format_problems(dataset, args=None):
             active = encodings[:, parameterization_columns]
 
             if not np.all(active.sum(axis=1) == 1) or not np.all(active == active[:1]):
-                problems.append("all nodes must have the same single active parameterization channel")
+                problems.append(
+                    "all nodes must have the same single active parameterization channel"
+                )
 
         # Comparison with the settings
         if args is not None and selected is not None:
             selected_node_types = [
-                index - NUM_FIELDS for index in selected[NUM_FIELDS:] if blocks[index - NUM_FIELDS] == "num_node_types"
+                index - NUM_FIELDS
+                for index in selected[NUM_FIELDS:]
+                if blocks[index - NUM_FIELDS] == "num_node_types"
             ]
             expected_node_types = int(getattr(args, "num_node_types", 0) or 0)
 
@@ -435,8 +487,13 @@ def dataset_time_step(datasets):
     values = sorted(set(time_steps.values()))
 
     if len(values) > 1:
-        examples = {value: next(name for name, dt in time_steps.items() if dt == value) for value in values}
-        raise ValueError(f"The trajectories have different snapshot_interval_years {values}; for example: {examples}")
+        examples = {
+            value: next(name for name, dt in time_steps.items() if dt == value)
+            for value in values
+        }
+        raise ValueError(
+            f"The trajectories have different snapshot_interval_years {values}; for example: {examples}"
+        )
 
     return float(values[0])
 
@@ -481,10 +538,14 @@ def load_trajectory_sequence(netcdf_path, args=None):
         )
 
     fields = torch.from_numpy(np.asarray(dataset["fields"].values, dtype=np.float32))
-    encodings = torch.from_numpy(np.asarray(dataset["encodings"].values, dtype=np.float32))
+    encodings = torch.from_numpy(
+        np.asarray(dataset["encodings"].values, dtype=np.float32)
+    )
     n_fields = fields.shape[-1]
 
-    selected = [int(index) for index in json.loads(attrs["selected_feature_indices_json"])]
+    selected = [
+        int(index) for index in json.loads(attrs["selected_feature_indices_json"])
+    ]
     field_names = json.loads(attrs["field_names_json"])
     encoding_names = json.loads(attrs["encoding_names_json"])
 
@@ -499,9 +560,9 @@ def load_trajectory_sequence(netcdf_path, args=None):
         )
 
     metadata = dict(attrs)
-    metadata["selected_feature_names"] = [field_names[index] for index in input_field_index] + [
-        encoding_names[index] for index in input_encoding_index
-    ]
+    metadata["selected_feature_names"] = [
+        field_names[index] for index in input_field_index
+    ] + [encoding_names[index] for index in input_encoding_index]
 
     # The scaled melt forcing maps linearly to the forcing itself (for
     # example T_deep) through these bounds
@@ -515,14 +576,18 @@ def load_trajectory_sequence(netcdf_path, args=None):
     return {
         "name": netcdf_path.name,
         "trajectory_id": str(attrs.get("trajectory_id", netcdf_path.stem)),
-        "melt_bounds": None if melt_bounds is None else torch.tensor(melt_bounds, dtype=torch.float32),
+        "melt_bounds": None
+        if melt_bounds is None
+        else torch.tensor(melt_bounds, dtype=torch.float32),
         "melt_input": "forcing",
         "melt_input_code": MELT_LAW_CODES["forcing"],
         # Fixed gammaT and ocean profile of the quadratic T_deep law (melt_input "field")
         "melt_gamma_t": float(attrs.get("gammaT", 0.0)),
         "melt_ocean_profile": ocean_profile_from_attributes(attrs),
         "fields": fields,
-        "basal_melt": torch.from_numpy(np.asarray(dataset["basal_melt"].values, dtype=np.float32)),
+        "basal_melt": torch.from_numpy(
+            np.asarray(dataset["basal_melt"].values, dtype=np.float32)
+        ),
         "time_index": np.asarray(dataset["time_index"].values, dtype=np.int64),
         "dt": float(attrs["snapshot_interval_years"]),
         "input_field_index": input_field_index,
@@ -530,13 +595,19 @@ def load_trajectory_sequence(netcdf_path, args=None):
         "static_x": encodings[:, input_encoding_index],
         "static_names": [encoding_names[index] for index in input_encoding_index],
         "mesh_pos": torch.from_numpy(
-            np.column_stack([dataset["mesh_x"].values, dataset["mesh_y"].values]).astype(np.float32)
+            np.column_stack(
+                [dataset["mesh_x"].values, dataset["mesh_y"].values]
+            ).astype(np.float32)
         ),
         "edge_index": torch.from_numpy(
             np.asarray(dataset["directed_edge_index"].values, dtype=np.int64)
         ).T.contiguous(),
-        "edge_attr": torch.from_numpy(np.asarray(dataset["edge_attr"].values, dtype=np.float32)),
-        "face": torch.from_numpy(np.asarray(dataset["face_nodes"].values, dtype=np.int64)).T.contiguous(),
+        "edge_attr": torch.from_numpy(
+            np.asarray(dataset["edge_attr"].values, dtype=np.float32)
+        ),
+        "face": torch.from_numpy(
+            np.asarray(dataset["face_nodes"].values, dtype=np.int64)
+        ).T.contiguous(),
         "metadata": metadata,
     }
 
@@ -555,7 +626,9 @@ def select_sequence_parameterizations(sequence, selected_names):
     Used by: load_split, load_trajectory_for_model.
     """
     static_names = sequence["static_names"]
-    is_parameterization = [encoding_block_of(name) == "num_parameterizations" for name in static_names]
+    is_parameterization = [
+        encoding_block_of(name) == "num_parameterizations" for name in static_names
+    ]
     parameterization_columns = [i for i, flag in enumerate(is_parameterization) if flag]
     other_columns = [i for i, flag in enumerate(is_parameterization) if not flag]
 
@@ -563,12 +636,16 @@ def select_sequence_parameterizations(sequence, selected_names):
     missing = [name for name in selected_names if name not in available]
 
     if missing:
-        raise ValueError(f"{sequence['name']}: parameterizations {missing} have no channel ({available})")
+        raise ValueError(
+            f"{sequence['name']}: parameterizations {missing} have no channel ({available})"
+        )
 
     kept = [i for i in parameterization_columns if static_names[i] in selected_names]
 
     if not torch.all(sequence["static_x"][:, kept].sum(dim=-1) == 1):
-        raise ValueError(f"{sequence['name']} does not belong to the selected parameterizations {selected_names}")
+        raise ValueError(
+            f"{sequence['name']} does not belong to the selected parameterizations {selected_names}"
+        )
 
     columns = other_columns + kept
 
@@ -667,7 +744,14 @@ def step_basal_melt(sequence, t):
         if melt_law == "mismip":
             return mismip_melt(h, bed, haf, forcing)
 
-        return quadratic_tdeep_melt(h, bed, haf, forcing, sequence["melt_gamma_t"], sequence.get("melt_ocean_profile"))
+        return quadratic_tdeep_melt(
+            h,
+            bed,
+            haf,
+            forcing,
+            sequence["melt_gamma_t"],
+            sequence.get("melt_ocean_profile"),
+        )
 
     return sequence["basal_melt"][t + 1]
 
@@ -696,13 +780,25 @@ def build_window(sequence, t, past_steps, future_steps):
     num_nodes = fields.shape[1]
 
     melt_input_code = torch.full(
-        (num_nodes,), sequence.get("melt_input_code", MELT_LAW_CODES["forcing"]), dtype=torch.long
+        (num_nodes,),
+        sequence.get("melt_input_code", MELT_LAW_CODES["forcing"]),
+        dtype=torch.long,
     )
-    melt_gamma_t = torch.full((num_nodes,), sequence.get("melt_gamma_t", 0.0), dtype=torch.float32)
-    melt_ocean_profile = sequence.get("melt_ocean_profile", torch.tensor(list(DEFAULT_OCEAN_PROFILE.values())))
-    melt_ocean_profile = melt_ocean_profile.expand(num_nodes, len(DEFAULT_OCEAN_PROFILE)).contiguous()
+    melt_gamma_t = torch.full(
+        (num_nodes,), sequence.get("melt_gamma_t", 0.0), dtype=torch.float32
+    )
+    melt_ocean_profile = sequence.get(
+        "melt_ocean_profile", torch.tensor(list(DEFAULT_OCEAN_PROFILE.values()))
+    )
+    melt_ocean_profile = melt_ocean_profile.expand(
+        num_nodes, len(DEFAULT_OCEAN_PROFILE)
+    ).contiguous()
     melt_bounds = sequence.get("melt_bounds")
-    melt_bounds = (torch.tensor([0.0, 1.0]) if melt_bounds is None else melt_bounds).expand(num_nodes, 2).contiguous()
+    melt_bounds = (
+        (torch.tensor([0.0, 1.0]) if melt_bounds is None else melt_bounds)
+        .expand(num_nodes, 2)
+        .contiguous()
+    )
 
     # History: frames t-past_steps ... t, each with the forcing of its step
     frames = []
@@ -723,13 +819,19 @@ def build_window(sequence, t, past_steps, future_steps):
         frames.append(frame[:, sequence["input_field_index"]])
 
     dynamic = torch.stack(frames, dim=1)  # [N, H, F_fields]
-    static = sequence["static_x"].unsqueeze(1).expand(-1, past_steps + 1, -1)  # [N, H, C]
+    static = (
+        sequence["static_x"].unsqueeze(1).expand(-1, past_steps + 1, -1)
+    )  # [N, H, C]
 
     state_now = fields[t][:, STATE_CHANNELS]
     state_next = fields[t + 1][:, STATE_CHANNELS]
 
-    future_states = fields[t + 1 : t + 1 + future_steps][:, :, STATE_CHANNELS].permute(1, 0, 2)
-    future_forcings = fields[t + 2 : t + 2 + future_steps][:, :, FORCING_CHANNELS].permute(1, 0, 2)
+    future_states = fields[t + 1 : t + 1 + future_steps][:, :, STATE_CHANNELS].permute(
+        1, 0, 2
+    )
+    future_forcings = fields[t + 2 : t + 2 + future_steps][
+        :, :, FORCING_CHANNELS
+    ].permute(1, 0, 2)
 
     y = (state_next - state_now) / dt
 
@@ -794,12 +896,18 @@ class TrajectoryWindowDataset(torch.utils.data.Dataset):
 
         # All possible start times per trajectory
         self.start_times = [
-            list(range(self.past_steps, sequence["fields"].shape[0] - 1 - self.future_steps))
+            list(
+                range(
+                    self.past_steps, sequence["fields"].shape[0] - 1 - self.future_steps
+                )
+            )
             for sequence in self.sequences
         ]
 
         if self.sequences and not any(self.start_times):
-            raise ValueError("No sample fits: the trajectories are too short for past_steps and future_steps")
+            raise ValueError(
+                "No sample fits: the trajectories are too short for past_steps and future_steps"
+            )
 
         self.resample_start_times(epoch=0)
 
@@ -830,7 +938,9 @@ class TrajectoryWindowDataset(torch.utils.data.Dataset):
             return [self[i] for i in range(*item.indices(len(self)))]
 
         sequence_index, t = self.index[item]
-        return build_window(self.sequences[sequence_index], t, self.past_steps, self.future_steps)
+        return build_window(
+            self.sequences[sequence_index], t, self.past_steps, self.future_steps
+        )
 
     def __iter__(self):
         for item in range(len(self)):
@@ -884,7 +994,9 @@ def list_trajectory_files(directory, pattern):
         raise FileNotFoundError(f"Dataset directory does not exist:\n{directory}")
 
     return sorted(
-        path.name for path in directory.iterdir() if path.is_file() and matches_dataset_pattern(path.name, pattern)
+        path.name
+        for path in directory.iterdir()
+        if path.is_file() and matches_dataset_pattern(path.name, pattern)
     )
 
 
@@ -947,7 +1059,9 @@ def split_attributes(dataset_dir, files, attribute_names):
         with netCDF4.Dataset(Path(dataset_dir) / name) as dataset:
             attrs = {key: dataset.getncattr(key) for key in dataset.ncattrs()}
 
-        values[name] = {key: attribute_value(attrs[key]) for key in attribute_names if key in attrs}
+        values[name] = {
+            key: attribute_value(attrs[key]) for key in attribute_names if key in attrs
+        }
         missing.extend(f"{name}: {key}" for key in attribute_names if key not in attrs)
 
     if missing:
@@ -1001,16 +1115,23 @@ def per_group_split(groups, test_per_group, validation_per_group):
 
     Used by: split_data.
     """
-    for name, value in (("test_per_group", test_per_group), ("validation_per_group", validation_per_group)):
+    for name, value in (
+        ("test_per_group", test_per_group),
+        ("validation_per_group", validation_per_group),
+    ):
         if not isinstance(value, int) or value < 0:
-            raise ValueError(f"SPLIT['{name}'] must be a non-negative integer, received {value!r}")
+            raise ValueError(
+                f"SPLIT['{name}'] must be a non-negative integer, received {value!r}"
+            )
 
     split = {name: [] for name in SPLIT_NAMES}
     groups_without_training = 0
 
     for files in groups.values():
         split["test"].extend(files[:test_per_group])
-        split["validation"].extend(files[test_per_group : test_per_group + validation_per_group])
+        split["validation"].extend(
+            files[test_per_group : test_per_group + validation_per_group]
+        )
         split["train"].extend(files[test_per_group + validation_per_group :])
         groups_without_training += len(files) <= test_per_group + validation_per_group
 
@@ -1038,15 +1159,21 @@ def random_split(files, fractions, seed):
     fractions = [float(f) for f in fractions]
 
     if len(fractions) != 3 or min(fractions) < 0 or abs(sum(fractions) - 1.0) > 1e-6:
-        raise ValueError(f"SPLIT['fractions'] must be three non-negative numbers with sum 1, received {fractions}")
+        raise ValueError(
+            f"SPLIT['fractions'] must be three non-negative numbers with sum 1, received {fractions}"
+        )
 
     order = list(files)
     random.Random(seed).shuffle(order)
 
-    n_validation, n_test = (max(int(f * len(order) + 0.5), 1) if f > 0 else 0 for f in fractions[1:])
+    n_validation, n_test = (
+        max(int(f * len(order) + 0.5), 1) if f > 0 else 0 for f in fractions[1:]
+    )
 
     if n_validation + n_test >= len(order):
-        raise ValueError(f"{len(order)} files are too few for the split fractions {fractions}")
+        raise ValueError(
+            f"{len(order)} files are too few for the split fractions {fractions}"
+        )
 
     return {
         "test": order[:n_test],
@@ -1076,19 +1203,29 @@ def split_data(dataset_dir, files, settings):
     mode = settings.get("mode", "per_group")
 
     if mode not in SPLIT_MODES:
-        raise ValueError(f"SPLIT['mode'] must be one of {SPLIT_MODES}, received {mode!r}")
+        raise ValueError(
+            f"SPLIT['mode'] must be one of {SPLIT_MODES}, received {mode!r}"
+        )
 
     if mode == "random":
-        split = random_split(files, settings.get("fractions", [0.8, 0.1, 0.1]), settings.get("seed", 0))
+        split = random_split(
+            files, settings.get("fractions", [0.8, 0.1, 0.1]), settings.get("seed", 0)
+        )
     else:
         group_attributes = as_name_list(settings.get("group_attribute"))
 
         if not group_attributes:
-            raise ValueError("SPLIT['mode'] = 'per_group' needs SPLIT['group_attribute']; use 'random' otherwise")
+            raise ValueError(
+                "SPLIT['mode'] = 'per_group' needs SPLIT['group_attribute']; use 'random' otherwise"
+            )
 
         attributes = split_attributes(dataset_dir, files, group_attributes)
         groups = group_files(files, attributes, group_attributes)
-        split = per_group_split(groups, settings.get("test_per_group", 1), settings.get("validation_per_group", 1))
+        split = per_group_split(
+            groups,
+            settings.get("test_per_group", 1),
+            settings.get("validation_per_group", 1),
+        )
         print(f"Groups ({', '.join(group_attributes)}): {len(groups)}")
 
     return {name: sorted(split[name]) for name in SPLIT_NAMES}
@@ -1139,14 +1276,18 @@ def resolve_data_split(dataset_dir, pattern, settings):
     files = list_trajectory_files(dataset_dir, pattern)
 
     if not files:
-        raise FileNotFoundError(f"No .nc files matching {pattern!r} were found in:\n{dataset_dir}")
+        raise FileNotFoundError(
+            f"No .nc files matching {pattern!r} were found in:\n{dataset_dir}"
+        )
 
     split = split_data(dataset_dir, files, settings)
 
     empty = [name for name in SPLIT_NAMES if not split[name]]
 
     if empty:
-        raise ValueError(f"The split {empty} is empty (mode {settings.get('mode', 'per_group')!r}, {len(files)} files)")
+        raise ValueError(
+            f"The split {empty} is empty (mode {settings.get('mode', 'per_group')!r}, {len(files)} files)"
+        )
 
     print(f"Data split: mode {settings.get('mode', 'per_group')!r}, {len(files)} files")
     print(
@@ -1154,7 +1295,11 @@ def resolve_data_split(dataset_dir, pattern, settings):
         f"test {len(split['test'])}"
     )
 
-    description = {"source": "SPLIT", "pattern": pattern, "settings": json_safe(settings)}
+    description = {
+        "source": "SPLIT",
+        "pattern": pattern,
+        "settings": json_safe(settings),
+    }
 
     return split, description
 
@@ -1173,11 +1318,17 @@ def test_mode_files(dataset_dir, pattern):
     files = list_trajectory_files(dataset_dir, pattern)
 
     if not files:
-        raise FileNotFoundError(f"No .nc files matching {pattern!r} were found in:\n{dataset_dir}")
+        raise FileNotFoundError(
+            f"No .nc files matching {pattern!r} were found in:\n{dataset_dir}"
+        )
 
     print(f"Test mode: all {len(files)} selected files in {dataset_dir} are tested")
 
-    return files, {"source": "test mode: all selected files", "pattern": pattern, "settings": None}
+    return files, {
+        "source": "test mode: all selected files",
+        "pattern": pattern,
+        "settings": None,
+    }
 
 
 def file_parameterizations(netcdf_path):
@@ -1200,8 +1351,15 @@ def file_parameterizations(netcdf_path):
         attrs = {key: dataset.getncattr(key) for key in dataset.ncattrs()}
 
         try:
-            encoding_names = [str(name) for name in json.loads(attrs.get("encoding_names_json", "[]"))]
-            selected = [int(index) for index in json.loads(attrs.get("selected_feature_indices_json", "[]"))]
+            encoding_names = [
+                str(name) for name in json.loads(attrs.get("encoding_names_json", "[]"))
+            ]
+            selected = [
+                int(index)
+                for index in json.loads(
+                    attrs.get("selected_feature_indices_json", "[]")
+                )
+            ]
         except (json.JSONDecodeError, TypeError, ValueError) as exc:
             raise ValueError(
                 f"{Path(netcdf_path).name}: the encoding attributes cannot be read; check the file with "
@@ -1212,7 +1370,9 @@ def file_parameterizations(netcdf_path):
         columns = [
             index - NUM_FIELDS
             for index in selected
-            if index >= NUM_FIELDS and encoding_block_of(encoding_names[index - NUM_FIELDS]) == "num_parameterizations"
+            if index >= NUM_FIELDS
+            and encoding_block_of(encoding_names[index - NUM_FIELDS])
+            == "num_parameterizations"
         ]
 
         if not columns:
@@ -1222,7 +1382,9 @@ def file_parameterizations(netcdf_path):
         first_node = np.asarray(dataset.variables["encodings"][0, :])[columns]
 
     channels = [encoding_names[column] for column in columns]
-    active = [name for name, value in zip(channels, first_node, strict=True) if value == 1]
+    active = [
+        name for name, value in zip(channels, first_node, strict=True) if value == 1
+    ]
 
     return channels, (active[0] if active else None)
 
@@ -1262,7 +1424,9 @@ def configure_parameterizations(args, filepaths):
         if active is not None and active not in found:
             found.append(active)
 
-    files_with_channels = [name for name, channels in channels_per_file.items() if channels]
+    files_with_channels = [
+        name for name, channels in channels_per_file.items() if channels
+    ]
 
     if not files_with_channels:
         args.parameterizations = None
@@ -1272,7 +1436,9 @@ def configure_parameterizations(args, filepaths):
 
     if len(files_with_channels) != len(channels_per_file):
         without = [name for name, channels in channels_per_file.items() if not channels]
-        raise ValueError(f"Some files have parameterization channels and others not, for example {without[:3]}")
+        raise ValueError(
+            f"Some files have parameterization channels and others not, for example {without[:3]}"
+        )
 
     # Parameterizations in the channel order of the files
     ordered = []
@@ -1366,13 +1532,19 @@ def load_trajectory_for_model(trajectory_path, past_steps, model_args=None):
     sequence = load_trajectory_sequence(trajectory_path)
     metadata = sequence["metadata"]
 
-    selected = selected_parameterizations(model_args) if model_args is not None else None
+    selected = (
+        selected_parameterizations(model_args) if model_args is not None else None
+    )
 
     if selected is not None:
         sequence = select_sequence_parameterizations(sequence, selected)
 
     # Melt input of the model (older checkpoints without the setting: the stored forcing)
-    melt_input = getattr(model_args, "melt_input", "forcing") if model_args is not None else "forcing"
+    melt_input = (
+        getattr(model_args, "melt_input", "forcing")
+        if model_args is not None
+        else "forcing"
+    )
     sequence = set_sequence_melt_input(sequence, melt_input)
     sequence["velocity_target"] = velocity_target_mode(model_args)
 

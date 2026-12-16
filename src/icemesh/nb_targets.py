@@ -51,11 +51,15 @@ def velocity_target_mode(args):
     Used by: prepare_args, train, load_split, load_trajectory_for_model,
     evaluate_single_step_trajectory, evaluate_rollout_trajectory.
     """
-    mode = getattr(args, "velocity_target", "tendency") if args is not None else "tendency"
+    mode = (
+        getattr(args, "velocity_target", "tendency") if args is not None else "tendency"
+    )
     mode = mode or "tendency"
 
     if mode not in VELOCITY_TARGETS:
-        raise ValueError(f"velocity_target must be one of {VELOCITY_TARGETS}, received {mode!r}")
+        raise ValueError(
+            f"velocity_target must be one of {VELOCITY_TARGETS}, received {mode!r}"
+        )
 
     return mode
 
@@ -70,7 +74,13 @@ def next_state_from_prediction(current_state, prediction_y, dt, mode):
     evaluate_single_step_trajectory, evaluate_rollout_trajectory.
     """
     if mode == "state":
-        return torch.cat([prediction_y[..., :2], current_state[..., 2:3] + dt * prediction_y[..., 2:3]], dim=-1)
+        return torch.cat(
+            [
+                prediction_y[..., :2],
+                current_state[..., 2:3] + dt * prediction_y[..., 2:3],
+            ],
+            dim=-1,
+        )
 
     return current_state + dt * prediction_y
 
@@ -253,15 +263,21 @@ def predict(model, data, stats, use_amp=False):
     evaluate_single_step_trajectory, evaluate_rollout_trajectory.
     """
     if not use_amp:
-        return model(data, stats["mean_x"], stats["std_x"], stats["mean_edge"], stats["std_edge"]).float()
+        return model(
+            data, stats["mean_x"], stats["std_x"], stats["mean_edge"], stats["std_edge"]
+        ).float()
 
     with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
-        prediction = model(data, stats["mean_x"], stats["std_x"], stats["mean_edge"], stats["std_edge"])
+        prediction = model(
+            data, stats["mean_x"], stats["std_x"], stats["mean_edge"], stats["std_edge"]
+        )
 
     return prediction.float()
 
 
-def rollout_squared_errors(model, data, stats, num_steps, dt, velocity_target, use_amp=False):
+def rollout_squared_errors(
+    model, data, stats, num_steps, dt, velocity_target, use_amp=False
+):
     """Apply the model autoregressively.
 
     Apply the model autoregressively for up to `num_steps` steps, starting
@@ -285,7 +301,11 @@ def rollout_squared_errors(model, data, stats, num_steps, dt, velocity_target, u
 
     Used by: loss_terms.
     """
-    num_steps = min(int(num_steps), int(data.future_states.shape[1]), int(data.future_forcings.shape[1]))
+    num_steps = min(
+        int(num_steps),
+        int(data.future_states.shape[1]),
+        int(data.future_forcings.shape[1]),
+    )
 
     if num_steps < 1:
         raise ValueError("At least one future rollout step is required")
@@ -301,8 +321,14 @@ def rollout_squared_errors(model, data, stats, num_steps, dt, velocity_target, u
         rollout_data.x = rollout_x
 
         # Predicted target in physical units and the resulting next state
-        prediction_y = unnormalize(predict(model, rollout_data, stats, use_amp), stats["mean_y"], stats["std_y"])
-        predicted_next_state = next_state_from_prediction(rollout_x[:, -1, :3], prediction_y, dt, velocity_target)
+        prediction_y = unnormalize(
+            predict(model, rollout_data, stats, use_amp),
+            stats["mean_y"],
+            stats["std_y"],
+        )
+        predicted_next_state = next_state_from_prediction(
+            rollout_x[:, -1, :3], prediction_y, dt, velocity_target
+        )
 
         # Error against the true state at t+1, t+2, ...
         error = (predicted_next_state - data.future_states[:, step, :]) / error_scale
@@ -310,7 +336,10 @@ def rollout_squared_errors(model, data, stats, num_steps, dt, velocity_target, u
 
         # Shift the history and append the predicted snapshot
         next_snapshot = next_input_snapshot(
-            rollout_x[:, -1, :], predicted_next_state, data.future_forcings[:, step, :], data
+            rollout_x[:, -1, :],
+            predicted_next_state,
+            data.future_forcings[:, step, :],
+            data,
         )
         rollout_x = torch.cat([rollout_x[:, 1:, :], next_snapshot.unsqueeze(1)], dim=1)
 

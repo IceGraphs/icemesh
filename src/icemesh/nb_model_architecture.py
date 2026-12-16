@@ -115,7 +115,9 @@ class ProcessorLayer(MessagePassing):
             (updated node features, updated edge features).
         """
         # propagate() calls message() and aggregate(); aggregate() returns (nodes, edges)
-        out, updated_edges = self.propagate(edge_index, x=x, edge_attr=edge_attr, size=(x.size(0), x.size(0)))
+        out, updated_edges = self.propagate(
+            edge_index, x=x, edge_attr=edge_attr, size=(x.size(0), x.size(0))
+        )
 
         updated_nodes = torch.cat([x, out], dim=1)
         updated_nodes = x + self.node_mlp(updated_nodes)
@@ -136,7 +138,12 @@ class ProcessorLayer(MessagePassing):
         """
         num_nodes = int(index.max().item()) + 1 if dim_size is None else dim_size
 
-        out = torch.zeros(num_nodes, updated_edges.size(1), device=updated_edges.device, dtype=updated_edges.dtype)
+        out = torch.zeros(
+            num_nodes,
+            updated_edges.size(1),
+            device=updated_edges.device,
+            dtype=updated_edges.dtype,
+        )
         out.index_add_(0, index, updated_edges)
 
         return out, updated_edges
@@ -196,7 +203,8 @@ class MeshGraphNet(torch.nn.Module):
         assert self.num_layers >= 1, "Number of message passing layers is not >=1"
 
         self.processor = nn.ModuleList(
-            ProcessorLayer(hidden_dim, hidden_dim, num_mlp_layers=self.processor_depth) for _ in range(self.num_layers)
+            ProcessorLayer(hidden_dim, hidden_dim, num_mlp_layers=self.processor_depth)
+            for _ in range(self.num_layers)
         )
 
         # Decoder: latent features -> outputs (no LayerNorm on the outputs)
@@ -213,7 +221,11 @@ class MeshGraphNet(torch.nn.Module):
 
         Used by: predict.
         """
-        x, edge_index, edge_attr = data.x, data.edge_index, data.edge_attr  # x: [N, T, F]
+        x, edge_index, edge_attr = (
+            data.x,
+            data.edge_index,
+            data.edge_attr,
+        )  # x: [N, T, F]
 
         # Normalize the continuous node features (broadcast over T)
         x = normalize_node_features(x, mean_vec_x, std_vec_x, self.encoding_blocks)
@@ -266,7 +278,9 @@ class CNN(nn.Module):
         self.num_input_steps = self.past_steps + 1
 
         # Channels after combining time and node features (unused encodings excluded)
-        self.node_input_channels = node_input_dim(input_dim_node, args) * self.num_input_steps
+        self.node_input_channels = (
+            node_input_dim(input_dim_node, args) * self.num_input_steps
+        )
 
         # One additional channel holds the binary domain mask
         self.in_channels = self.node_input_channels + 1
@@ -293,7 +307,10 @@ class CNN(nn.Module):
 
         def convolution(in_channels, out_channels):
             return nn.Conv2d(
-                in_channels=in_channels, out_channels=out_channels, kernel_size=kernel_size, padding=padding
+                in_channels=in_channels,
+                out_channels=out_channels,
+                kernel_size=kernel_size,
+                padding=padding,
             )
 
         def activation_block(channels):
@@ -353,9 +370,13 @@ class CNN(nn.Module):
             raise ValueError(f"{axis_name} coordinates fall outside the inferred grid")
 
         # Reconstruct the coordinates to verify the regular-grid assumption
-        reconstructed_coordinates = coordinate_min + indices.to(coordinates.dtype) * spacing
+        reconstructed_coordinates = (
+            coordinate_min + indices.to(coordinates.dtype) * spacing
+        )
         maximum_error = (coordinates - reconstructed_coordinates).abs().max()
-        allowed_error = self.grid_tolerance * torch.maximum(spacing.abs(), spacing.new_tensor(1.0))
+        allowed_error = self.grid_tolerance * torch.maximum(
+            spacing.abs(), spacing.new_tensor(1.0)
+        )
 
         if maximum_error > allowed_error:
             raise ValueError(
@@ -374,8 +395,12 @@ class CNN(nn.Module):
         batch_size = int(batch.max().item()) + 1
         nodes_per_grid = self.nx * self.ny
 
-        x_indices = self._coordinate_to_index(coordinates=mesh_pos[:, 0], grid_size=self.nx, axis_name="x")
-        y_indices = self._coordinate_to_index(coordinates=mesh_pos[:, 1], grid_size=self.ny, axis_name="y")
+        x_indices = self._coordinate_to_index(
+            coordinates=mesh_pos[:, 0], grid_size=self.nx, axis_name="x"
+        )
+        y_indices = self._coordinate_to_index(
+            coordinates=mesh_pos[:, 1], grid_size=self.ny, axis_name="y"
+        )
 
         # Flattened grid index, offset so that each graph occupies its own grid
         local_indices = y_indices * self.nx + x_indices
@@ -394,8 +419,12 @@ class CNN(nn.Module):
         domain_mask.index_fill_(dim=0, index=dense_indices, value=1.0)
 
         # Image layout [B, C, ny, nx]
-        dense_x = dense_x.reshape(batch_size, self.ny, self.nx, self.node_input_channels).permute(0, 3, 1, 2)
-        domain_mask = domain_mask.reshape(batch_size, self.ny, self.nx, 1).permute(0, 3, 1, 2)
+        dense_x = dense_x.reshape(
+            batch_size, self.ny, self.nx, self.node_input_channels
+        ).permute(0, 3, 1, 2)
+        domain_mask = domain_mask.reshape(batch_size, self.ny, self.nx, 1).permute(
+            0, 3, 1, 2
+        )
 
         return dense_x, domain_mask, dense_indices
 
@@ -409,10 +438,14 @@ class CNN(nn.Module):
         x = data.x
 
         if x.ndim != 3:
-            raise ValueError(f"Expected data.x with shape [nodes, timesteps, features] but received {x.shape}")
+            raise ValueError(
+                f"Expected data.x with shape [nodes, timesteps, features] but received {x.shape}"
+            )
 
         if x.size(1) != self.num_input_steps:
-            raise ValueError(f"CNN expects {self.num_input_steps} input timesteps but data.x contains {x.size(1)}")
+            raise ValueError(
+                f"CNN expects {self.num_input_steps} input timesteps but data.x contains {x.size(1)}"
+            )
 
         if not hasattr(data, "mesh_pos"):
             raise ValueError("data.mesh_pos is required to reconstruct the grid")
@@ -420,7 +453,9 @@ class CNN(nn.Module):
         mesh_pos = data.mesh_pos
 
         if mesh_pos.ndim != 2 or mesh_pos.size(1) < 2:
-            raise ValueError(f"Expected mesh_pos with shape [nodes, 2] but received {mesh_pos.shape}")
+            raise ValueError(
+                f"Expected mesh_pos with shape [nodes, 2] but received {mesh_pos.shape}"
+            )
 
         # Grid spacing: smallest positive difference between coordinate levels
         unique_x = torch.unique(mesh_pos[:, 0]).sort().values
@@ -443,7 +478,9 @@ class CNN(nn.Module):
         x = x.reshape(x.size(0), -1)
 
         if x.size(1) != self.node_input_channels:
-            raise ValueError(f"Expected {self.node_input_channels} flattened features but received {x.size(1)}")
+            raise ValueError(
+                f"Expected {self.node_input_channels} flattened features but received {x.size(1)}"
+            )
 
         # Graph index of every node (one graph when no batch vector is present)
         if hasattr(data, "batch") and data.batch is not None:
@@ -451,7 +488,9 @@ class CNN(nn.Module):
         else:
             batch = torch.zeros(x.size(0), dtype=torch.long, device=x.device)
 
-        dense_x, domain_mask, dense_indices = self._construct_dense_grid(x=x, mesh_pos=mesh_pos, batch=batch)
+        dense_x, domain_mask, dense_indices = self._construct_dense_grid(
+            x=x, mesh_pos=mesh_pos, batch=batch
+        )
 
         # The domain mask is an additional input channel
         out = torch.cat([dense_x, domain_mask], dim=1)
@@ -465,12 +504,16 @@ class CNN(nn.Module):
         nodes_per_grid = self.nx * self.ny
 
         # Back to node format, valid nodes only, in their original order
-        out = out.permute(0, 2, 3, 1).reshape(batch_size * nodes_per_grid, self.output_dim)
+        out = out.permute(0, 2, 3, 1).reshape(
+            batch_size * nodes_per_grid, self.output_dim
+        )
 
         return out.index_select(dim=0, index=dense_indices)
 
 
-def choose_model(num_node_features, num_edge_features, num_output_features, args, device):
+def choose_model(
+    num_node_features, num_edge_features, num_output_features, args, device
+):
     """Build the architecture selected by args.model_type ("MGN" or "CNN").
 
     With args.hidden_dim and move it to `device`.
@@ -478,9 +521,21 @@ def choose_model(num_node_features, num_edge_features, num_output_features, args
     Used by: section 4.5, train, prepare_model_for_inference.
     """
     if args.model_type == "MGN":
-        model = MeshGraphNet(num_node_features, num_edge_features, args.hidden_dim, num_output_features, args)
+        model = MeshGraphNet(
+            num_node_features,
+            num_edge_features,
+            args.hidden_dim,
+            num_output_features,
+            args,
+        )
     elif args.model_type == "CNN":
-        model = CNN(num_node_features, num_edge_features, args.hidden_dim, num_output_features, args)
+        model = CNN(
+            num_node_features,
+            num_edge_features,
+            args.hidden_dim,
+            num_output_features,
+            args,
+        )
     else:
         raise ValueError(f"Unknown model_type: {args.model_type}")
 

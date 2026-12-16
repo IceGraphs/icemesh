@@ -23,10 +23,16 @@ H_IDX = 2  # ice thickness [m]
 BED_IDX = 3  # bedrock elevation [m]
 SURFACE_IDX = 4  # surface elevation [m]
 SMB_IDX = 5  # surface mass balance of the step t -> t+1 [m/yr]
-MELT_IDX = 6  # basal-melt input of the step t -> t+1 (scaled melt forcing or melt field)
+MELT_IDX = (
+    6  # basal-melt input of the step t -> t+1 (scaled melt forcing or melt field)
+)
 HAF_IDX = 7  # height above flotation [m]
 
-STATE_CHANNELS = [U_IDX, V_IDX, H_IDX]  # state advanced by the model (also the target channels)
+STATE_CHANNELS = [
+    U_IDX,
+    V_IDX,
+    H_IDX,
+]  # state advanced by the model (also the target channels)
 FORCING_CHANNELS = [SMB_IDX, MELT_IDX]  # prescribed forcing, inserted during rollouts
 
 #######################

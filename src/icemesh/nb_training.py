@@ -41,6 +41,8 @@ import torch
 from torch_geometric.loader import DataLoader
 from tqdm import tqdm
 from icemesh.nb_checkpoints import checkpoint_name
+from icemesh.nb_configuration import RUN_MODE
+from icemesh.nb_configuration import TRAINING_RESULTS_DIR
 from icemesh.nb_constants import STATE_CHANNELS
 from icemesh.nb_mesh_operators import continuity_residual
 from icemesh.nb_mesh_operators import physics_loss_floor
@@ -72,11 +74,15 @@ def normalized_output_weights(args, device):
     Used by: train.
     """
     weights = torch.as_tensor(
-        getattr(args, "output_weights", None) or [1.0, 1.0, 1.0], dtype=torch.float32, device=device
+        getattr(args, "output_weights", None) or [1.0, 1.0, 1.0],
+        dtype=torch.float32,
+        device=device,
     )
 
     if weights.numel() != 3 or torch.any(weights < 0) or weights.sum() <= 0:
-        raise ValueError(f"output_weights must be three non-negative values, received {weights.tolist()}")
+        raise ValueError(
+            f"output_weights must be three non-negative values, received {weights.tolist()}"
+        )
 
     return weights * 3.0 / weights.sum()
 
@@ -92,12 +98,24 @@ def compute_training_stats(train_dataset, args):
     stats_list = list(compute_stats(data_list=train_dataset))
 
     if len(stats_list) != 7:
-        raise ValueError(f"Expected seven statistics objects but received {len(stats_list)}")
+        raise ValueError(
+            f"Expected seven statistics objects but received {len(stats_list)}"
+        )
 
     return stats_list
 
 
-def loss_terms(model, data, stats, dt, velocity_target, output_weights, compute_physics, rollout_steps, use_amp=False):
+def loss_terms(
+    model,
+    data,
+    stats,
+    dt,
+    velocity_target,
+    output_weights,
+    compute_physics,
+    rollout_steps,
+    use_amp=False,
+):
     """Compute the loss terms of one batch.
 
     The loss is the squared errors (for the epoch
@@ -129,7 +147,9 @@ def loss_terms(model, data, stats, dt, velocity_target, output_weights, compute_
     Used by: train, validate.
     """
     normalized_prediction = predict(model, data, stats, use_amp)
-    se_data = (normalized_prediction - normalize(data.y, stats["mean_y"], stats["std_y"])) ** 2
+    se_data = (
+        normalized_prediction - normalize(data.y, stats["mean_y"], stats["std_y"])
+    ) ** 2
 
     terms = {
         "se_data": se_data,
@@ -144,16 +164,22 @@ def loss_terms(model, data, stats, dt, velocity_target, output_weights, compute_
         # Predicted target in physical units and the predicted next state
         prediction = unnormalize(normalized_prediction, stats["mean_y"], stats["std_y"])
         dhdt = prediction[:, -1]
-        next_state = next_state_from_prediction(data.x[:, -1, STATE_CHANNELS], prediction, dt, velocity_target)
+        next_state = next_state_from_prediction(
+            data.x[:, -1, STATE_CHANNELS], prediction, dt, velocity_target
+        )
 
         # Continuity residual with the flux of the predicted next state, scaled by std(dh/dt)
-        residual = continuity_residual(data, dhdt, next_state=next_state) / stats["std_y"][-1]
+        residual = (
+            continuity_residual(data, dhdt, next_state=next_state) / stats["std_y"][-1]
+        )
 
         terms["physics_sq"] = residual**2
         terms["physics_loss"] = torch.sqrt(torch.mean(terms["physics_sq"]))
 
     if rollout_steps > 0:
-        se_rollout = rollout_squared_errors(model, data, stats, rollout_steps, dt, velocity_target, use_amp)
+        se_rollout = rollout_squared_errors(
+            model, data, stats, rollout_steps, dt, velocity_target, use_amp
+        )
 
         terms["se_rollout"] = se_rollout
         terms["rollout_loss"] = torch.sqrt((se_rollout * output_weights).mean())
@@ -187,7 +213,11 @@ class LossAccumulator:
         self.data_count += se_data.numel()
 
         channel_sse = se_data.sum(dim=0).detach().cpu().double()
-        self.sse_channels = channel_sse if self.sse_channels is None else self.sse_channels + channel_sse
+        self.sse_channels = (
+            channel_sse
+            if self.sse_channels is None
+            else self.sse_channels + channel_sse
+        )
         self.channel_count += se_data.shape[0]
 
         if physics_sq is not None:
@@ -205,9 +235,19 @@ class LossAccumulator:
         per output channel). Missing physics or rollout terms are 0; the
         total loss only includes terms with a positive weight.
         """
-        data_loss = np.sqrt(self.sse_data / self.data_count) if self.data_count > 0 else np.nan
-        physics_loss = np.sqrt(self.sse_physics / self.physics_count) if self.physics_count > 0 else 0.0
-        rollout_loss = np.sqrt(self.sse_rollout / self.rollout_count) if self.rollout_count > 0 else 0.0
+        data_loss = (
+            np.sqrt(self.sse_data / self.data_count) if self.data_count > 0 else np.nan
+        )
+        physics_loss = (
+            np.sqrt(self.sse_physics / self.physics_count)
+            if self.physics_count > 0
+            else 0.0
+        )
+        rollout_loss = (
+            np.sqrt(self.sse_rollout / self.rollout_count)
+            if self.rollout_count > 0
+            else 0.0
+        )
 
         total_loss = data_loss
 
@@ -218,7 +258,9 @@ class LossAccumulator:
             total_loss += lambda_rollout * rollout_loss
 
         if self.channel_count > 0:
-            data_loss_per_channel = (self.sse_channels / self.channel_count).sqrt().numpy()
+            data_loss_per_channel = (
+                (self.sse_channels / self.channel_count).sqrt().numpy()
+            )
         else:
             data_loss_per_channel = np.array([np.nan, np.nan, np.nan])
 
@@ -301,12 +343,25 @@ def validate(
                 use_amp=use_amp,
             )
 
-            accumulator.add(terms["se_data"], output_weights, terms["physics_sq"], terms["se_rollout"])
+            accumulator.add(
+                terms["se_data"],
+                output_weights,
+                terms["physics_sq"],
+                terms["se_rollout"],
+            )
 
     return accumulator.losses(lambda_phys, lambda_rollout)
 
 
-def train(train_dataset, validation_dataset, device, stats_list, args, results_dir, test_dataset=None):
+def train(
+    train_dataset,
+    validation_dataset,
+    device,
+    stats_list,
+    args,
+    results_dir,
+    test_dataset=None,
+):
     """Train the model selected by `args` (see the description above).
 
     The best model according to the validation total loss is saved to
@@ -336,7 +391,9 @@ def train(train_dataset, validation_dataset, device, stats_list, args, results_d
     metadata_path = model_metadata_path(checkpoint_dir, model_path.name)
 
     if model_path.exists():
-        print(f"Note: {model_name}.pt already exists and will be overwritten by this run.")
+        print(
+            f"Note: {model_name}.pt already exists and will be overwritten by this run."
+        )
 
     # Description of the datasets and input channels for the metadata file
     dataset_description = {
@@ -346,8 +403,12 @@ def train(train_dataset, validation_dataset, device, stats_list, args, results_d
     }
     feature_names = input_feature_names(train_dataset)
 
-    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=args.shuffle)
-    validation_loader = DataLoader(validation_dataset, batch_size=args.batch_size, shuffle=False)
+    train_loader = DataLoader(
+        train_dataset, batch_size=args.batch_size, shuffle=args.shuffle
+    )
+    validation_loader = DataLoader(
+        validation_dataset, batch_size=args.batch_size, shuffle=False
+    )
 
     stats = stats_to_device(stats_list, device)
 
@@ -357,10 +418,14 @@ def train(train_dataset, validation_dataset, device, stats_list, args, results_d
     num_edge_features = sample.edge_attr.shape[1]
     num_output_features = sample.y.shape[1]
 
-    model = choose_model(num_node_features, num_edge_features, num_output_features, args, device)
+    model = choose_model(
+        num_node_features, num_edge_features, num_output_features, args, device
+    )
     scheduler, opt = build_optimizer(args, model.parameters())
 
-    use_amp = bool(getattr(args, "mixed_precision", False)) and str(device).startswith("cuda")
+    use_amp = bool(getattr(args, "mixed_precision", False)) and str(device).startswith(
+        "cuda"
+    )
     dt = args.dt
     velocity_target = velocity_target_mode(args)
     sigma_noise = getattr(args, "sigma_noise", 0.0)
@@ -370,7 +435,9 @@ def train(train_dataset, validation_dataset, device, stats_list, args, results_d
     noise_scale = stats["std_y"] * dt
 
     if velocity_target == "state":
-        noise_scale = torch.cat([velocity_step_std(train_dataset, dt).to(device), stats["std_y"][2:3] * dt])
+        noise_scale = torch.cat(
+            [velocity_step_std(train_dataset, dt).to(device), stats["std_y"][2:3] * dt]
+        )
         print(
             f"velocity_target = state: the model predicts u, v at t+1 and dh/dt "
             f"(noise scale of u, v: {noise_scale[0]:.3g}, {noise_scale[1]:.3g} m/yr per step)"
@@ -397,7 +464,9 @@ def train(train_dataset, validation_dataset, device, stats_list, args, results_d
     physics_floor_train = physics_loss_floor(train_loader, device, stats["std_y"])
     physics_floor_val = physics_loss_floor(validation_loader, device, stats["std_y"])
 
-    print(f"Physics loss floor (true dh/dt): train={physics_floor_train:.4f}, val={physics_floor_val:.4f}")
+    print(
+        f"Physics loss floor (true dh/dt): train={physics_floor_train:.4f}, val={physics_floor_val:.4f}"
+    )
 
     output_weights = normalized_output_weights(args, device)
 
@@ -421,7 +490,9 @@ def train(train_dataset, validation_dataset, device, stats_list, args, results_d
             "training_time_s": round(time.monotonic() - start_time, 1),
             "device": str(device),
             "torch_version": torch.__version__,
-            "n_trainable_parameters": int(sum(p.numel() for p in model.parameters() if p.requires_grad)),
+            "n_trainable_parameters": int(
+                sum(p.numel() for p in model.parameters() if p.requires_grad)
+            ),
             "physics_floor_train": float(physics_floor_train),
             "physics_floor_val": float(physics_floor_val),
             "last_epoch": {
@@ -464,7 +535,12 @@ def train(train_dataset, validation_dataset, device, stats_list, args, results_d
         model.train()
 
         print(f"Training batches for epoch {epoch}:")
-        tqdm_train_loader = tqdm(total=len(train_loader), desc=f"Epoch {epoch} train", unit="batch", leave=False)
+        tqdm_train_loader = tqdm(
+            total=len(train_loader),
+            desc=f"Epoch {epoch} train",
+            unit="batch",
+            leave=False,
+        )
         for batch in train_loader:
             tqdm_train_loader.update()
             batch = batch.to(device)
@@ -501,7 +577,9 @@ def train(train_dataset, validation_dataset, device, stats_list, args, results_d
             # Limit the norm of all gradients together, so that single batches
             # with large (noisy) errors cannot move the weights far
             if grad_clip_norm and grad_clip_norm > 0:
-                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=grad_clip_norm)
+                torch.nn.utils.clip_grad_norm_(
+                    model.parameters(), max_norm=grad_clip_norm
+                )
 
             opt.step()
 
@@ -535,7 +613,9 @@ def train(train_dataset, validation_dataset, device, stats_list, args, results_d
         )
 
         for prefix, losses in (("train", train_losses), ("val", val_losses)):
-            data_loss, physics_loss, rollout_loss, total_loss, data_loss_per_channel = losses
+            data_loss, physics_loss, rollout_loss, total_loss, data_loss_per_channel = (
+                losses
+            )
             history[f"{prefix}_data_losses"].append(data_loss)
             history[f"{prefix}_physics_losses"].append(physics_loss)
             history[f"{prefix}_rollout_losses"].append(rollout_loss)
@@ -566,7 +646,9 @@ def train(train_dataset, validation_dataset, device, stats_list, args, results_d
         history["learning_rates"].append(opt.param_groups[0]["lr"])
 
         # Epoch summary
-        (train_data, train_physics, train_rollout, train_total, train_per_channel) = train_losses
+        (train_data, train_physics, train_rollout, train_total, train_per_channel) = (
+            train_losses
+        )
         (val_data, val_physics, val_rollout, val_total, val_per_channel) = val_losses
 
         print(
@@ -636,3 +718,28 @@ def train(train_dataset, validation_dataset, device, stats_list, args, results_d
         best_validation_loss,
         validation_loader,
     )
+
+
+def run_training(args, device, train_dataset, val_dataset, test_dataset, stats_list):
+    """## 5. Training.
+
+    Trains the configured model (section 3.11) in training mode and prints a summary per epoch. The best checkpoint is written to `MODEL_DIR/<model_name>.pt` with its metadata file, and the loss histories to `TRAINING_RESULTS_DIR/training_results/<model_name>_training_results.npz`. In test mode this cell does nothing.
+    """
+    if RUN_MODE == "train":
+        val_losses, train_losses, best_model, best_val_loss, val_loader = train(
+            train_dataset=train_dataset,
+            validation_dataset=val_dataset,
+            device=device,
+            stats_list=stats_list,
+            args=args,
+            results_dir=TRAINING_RESULTS_DIR,
+            test_dataset=test_dataset,
+        )
+
+        print(f"Best validation total loss: {best_val_loss:.6g}")
+        print(f"Minimum training total loss: {min(train_losses):.6g}")
+        print(
+            f"Checkpoint: {Path(args.checkpoint_dir) / (checkpoint_name(args) + '.pt')}"
+        )
+    else:
+        print("RUN_MODE is 'test': training is skipped.")

@@ -35,7 +35,18 @@ ENCODING_BLOCK_NAMES = {
     "num_parameterizations": (
         "use_parameterization_encoding",
         "parameterization",
-        {"quadratic", "quadratic_local", "mismip", "linear", "uniform", "ismip6", "pico", "picop", "plume", "cornford"},
+        {
+            "quadratic",
+            "quadratic_local",
+            "mismip",
+            "linear",
+            "uniform",
+            "ismip6",
+            "pico",
+            "picop",
+            "plume",
+            "cornford",
+        },
     ),
 }
 
@@ -94,7 +105,9 @@ def node_input_dim(num_node_features, args):
 
     Used by: MeshGraphNet, CNN.
     """
-    unused_channels = sum(num_channels for _, num_channels, used in node_encoding_blocks(args) if not used)
+    unused_channels = sum(
+        num_channels for _, num_channels, used in node_encoding_blocks(args) if not used
+    )
 
     return num_node_features - unused_channels
 
@@ -203,7 +216,9 @@ def match_encodings_to_data(model_args, data_layout):
         used = bool(getattr(model_args, use_key, False))
 
         if used and model_channels != data_channels:
-            raise ValueError(f"The model uses {model_channels} {num_key} channels, but the data has {data_channels}")
+            raise ValueError(
+                f"The model uses {model_channels} {num_key} channels, but the data has {data_channels}"
+            )
 
         setattr(model_args, num_key, data_channels)
 
