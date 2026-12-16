@@ -64,7 +64,7 @@ def prepare_split_data(args):
 
     Used by: prepare_data.
     """
-    if RUN_MODE == "train":            
+    if RUN_MODE == "train":
         split, data_split = resolve_data_split(DATASET_DIR, DATASET_PATTERN, SPLIT)
         train_files, val_files, test_files = (
             split["train"],
