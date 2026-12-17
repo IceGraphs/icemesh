@@ -33,7 +33,7 @@ from icemesh.nb_constants import U_IDX
 from icemesh.nb_constants import V_IDX
 
 
-def compute_triangle_gradients(mesh_pos, face, nodal_field, eps=1e-12):
+def _compute_triangle_gradients(mesh_pos, face, nodal_field, eps=1e-12):
     """Compute the constant spatial gradients.
 
     Compute the constant spatial gradient of a nodal field within each
@@ -138,7 +138,7 @@ def compute_triangle_gradients(mesh_pos, face, nodal_field, eps=1e-12):
     return torch.stack([dfdx, dfdy], dim=-1)
 
 
-def compute_triangle_areas(mesh_pos, face, eps=1e-12):
+def _compute_triangle_areas(mesh_pos, face, eps=1e-12):
     """Compute the absolute area of every triangle.
 
     Compute the absolute area of every triangle of a two-dimensional
@@ -201,7 +201,7 @@ def compute_triangle_areas(mesh_pos, face, eps=1e-12):
     return triangle_areas
 
 
-def average_triangle_values_to_nodes(
+def _average_triangle_values_to_nodes(
     num_nodes, face, tri_values, triangle_areas=None, eps=1e-12
 ):
     """Transfer triangle values to the nodes.
@@ -301,7 +301,7 @@ def average_triangle_values_to_nodes(
     return node_values[:, 0] if input_was_scalar else node_values
 
 
-def continuity_residual(data, dhdt, next_state=None):
+def _continuity_residual(data, dhdt, next_state=None):
     """Compute the residual of the ice-thickness continuity equation.
 
     Compute the residual of the ice-thickness continuity equation at
@@ -338,18 +338,18 @@ def continuity_residual(data, dhdt, next_state=None):
     num_nodes = data.mesh_pos.shape[0]
 
     # x-derivative of uh and y-derivative of vh per triangle
-    duhdx_tri = compute_triangle_gradients(data.mesh_pos, face, u * h)[:, 0]
-    dvhdy_tri = compute_triangle_gradients(data.mesh_pos, face, v * h)[:, 1]
+    duhdx_tri = _compute_triangle_gradients(data.mesh_pos, face, u * h)[:, 0]
+    dvhdy_tri = _compute_triangle_gradients(data.mesh_pos, face, v * h)[:, 1]
 
-    triangle_areas = compute_triangle_areas(mesh_pos=data.mesh_pos, face=face)
+    triangle_areas = _compute_triangle_areas(mesh_pos=data.mesh_pos, face=face)
 
-    duhdx = average_triangle_values_to_nodes(
+    duhdx = _average_triangle_values_to_nodes(
         num_nodes=num_nodes,
         face=face,
         tri_values=duhdx_tri,
         triangle_areas=triangle_areas,
     )
-    dvhdy = average_triangle_values_to_nodes(
+    dvhdy = _average_triangle_values_to_nodes(
         num_nodes=num_nodes,
         face=face,
         tri_values=dvhdy_tri,
@@ -359,7 +359,7 @@ def continuity_residual(data, dhdt, next_state=None):
     return dhdt + duhdx + dvhdy - source
 
 
-def physics_loss_floor(loader, device, std_vec_y):
+def _physics_loss_floor(loader, device, std_vec_y):
     """Compute the physics RMSE.
 
     Compute the physics RMSE of the true dh/dt targets, scaled like the
@@ -386,7 +386,7 @@ def physics_loss_floor(loader, device, std_vec_y):
                 else None
             )
             scaled_residual = (
-                continuity_residual(data, data.y[:, -1], next_state=next_state)
+                _continuity_residual(data, data.y[:, -1], next_state=next_state)
                 / std_vec_y[-1]
             )
 

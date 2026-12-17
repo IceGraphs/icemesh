@@ -9,8 +9,8 @@ converts and checks `CONFIG`.
 import random
 import numpy as np
 import torch
-from icemesh.nb_basal_melt import melt_input_mode
-from icemesh.nb_targets import velocity_target_mode
+from icemesh.nb_basal_melt import _melt_input_mode
+from icemesh.nb_targets import _velocity_target_mode
 
 
 class objectview:
@@ -27,7 +27,7 @@ class objectview:
         self.__dict__ = dictionary
 
 
-def set_seed(seed):
+def _set_seed(seed):
     """Set random number generator seeds.
 
     Seed the random number generators of Python, NumPy and PyTorch (CPU
@@ -44,7 +44,7 @@ def set_seed(seed):
         torch.cuda.manual_seed_all(seed)
 
 
-def resolve_device(requested):
+def _resolve_device(requested):
     """Resolve the torch device to use.
 
     Return the requested torch device, or the CPU when a CUDA device is
@@ -60,7 +60,7 @@ def resolve_device(requested):
     return torch.device(requested)
 
 
-def prepare_args(config):
+def _prepare_args(config):
     """Convert the settings dictionary to an objectview and check it.
 
     The dictionary is copied, so `config` itself is not modified.
@@ -93,10 +93,10 @@ def prepare_args(config):
     if args.lambda_phys < 0 or args.lambda_rollout < 0:
         raise ValueError("Loss weights must be non-negative")
 
-    velocity_target_mode(args)  # raises for an unknown velocity_target
+    _velocity_target_mode(args)  # raises for an unknown velocity_target
 
     # Canonical melt input ("forcing" or "field"); raises for an unknown
     # value
-    args.melt_input = melt_input_mode(getattr(args, "melt_input", None))
+    args.melt_input = _melt_input_mode(getattr(args, "melt_input", None))
 
     return args

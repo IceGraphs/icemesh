@@ -65,7 +65,7 @@ from icemesh.nb_constants import RHO_OCEAN
 from icemesh.nb_constants import SEA_LEVEL
 
 
-def read_json_attribute(attributes, key, default):
+def _read_json_attribute(attributes, key, default):
     """Decode a JSON-valued NetCDF global attribute.
 
     Args:
@@ -93,7 +93,7 @@ def read_json_attribute(attributes, key, default):
         ) from exc
 
 
-def melt_input_mode(value):
+def _melt_input_mode(value):
     """Return the canonical melt input mode.
 
     Return the canonical melt input mode ("forcing" or "field") of a
@@ -112,7 +112,7 @@ def melt_input_mode(value):
     return mode
 
 
-def melt_forcing_attribute(attrs, key):
+def _melt_forcing_attribute(attrs, key):
     """Return the global attribute melt_forcing_<key>.
 
     Return the global attribute melt_forcing_<key> of a trajectory file
@@ -131,7 +131,7 @@ def melt_forcing_attribute(attrs, key):
     return None
 
 
-def ocean_profile_from_attributes(attrs):
+def _ocean_profile_from_attributes(attrs):
     """Return the ocean-profile constants of the quadratic T_deep law.
 
     Return the ocean-profile constants of the quadratic T_deep law as a
@@ -142,14 +142,14 @@ def ocean_profile_from_attributes(attrs):
     Used by: load_trajectory_sequence.
     """
     profile = dict(DEFAULT_OCEAN_PROFILE)
-    profile.update(read_json_attribute(attrs, "ocean_profile_json", None) or {})
+    profile.update(_read_json_attribute(attrs, "ocean_profile_json", None) or {})
 
     return torch.tensor(
         [float(profile[key]) for key in DEFAULT_OCEAN_PROFILE], dtype=torch.float32
     )
 
 
-def mismip_melt(
+def _mismip_melt(
     h, bed, haf, melt_factor, sea_level=SEA_LEVEL, rho_ice=RHO_ICE, rho_ocean=RHO_OCEAN
 ):
     """Compute the MISMIP+ basal melt [m/yr].
@@ -176,7 +176,7 @@ def mismip_melt(
     return torch.where(floating, melt, torch.zeros_like(melt))
 
 
-def quadratic_tdeep_melt(
+def _quadratic_tdeep_melt(
     h,
     bed,
     haf,
@@ -245,7 +245,7 @@ def quadratic_tdeep_melt(
     return torch.where(floating, melt, torch.zeros_like(melt))
 
 
-def melt_input_values(
+def _melt_input_values(
     h,
     bed,
     haf,
@@ -286,18 +286,18 @@ def melt_input_values(
 
     values = torch.where(
         melt_input_code == MELT_LAW_CODES["mismip"],
-        mismip_melt(h, bed, haf, forcing),
+        _mismip_melt(h, bed, haf, forcing),
         scaled_forcing,
     )
 
     return torch.where(
         melt_input_code == MELT_LAW_CODES["quadratic_tdeep"],
-        quadratic_tdeep_melt(h, bed, haf, forcing, gamma_t, ocean_profile),
+        _quadratic_tdeep_melt(h, bed, haf, forcing, gamma_t, ocean_profile),
         values,
     )
 
 
-def update_melt_input(snapshot, data, scaled_forcing):
+def _update_melt_input(snapshot, data, scaled_forcing):
     """Set the melt input channel of a snapshot [N, F] in place.
 
     After its thickness and HAF have been updated (training noise,
@@ -315,7 +315,7 @@ def update_melt_input(snapshot, data, scaled_forcing):
 
     Used by: add_training_noise, next_input_snapshot.
     """
-    snapshot[:, MELT_IDX] = melt_input_values(
+    snapshot[:, MELT_IDX] = _melt_input_values(
         snapshot[:, H_IDX],
         snapshot[:, BED_IDX],
         snapshot[:, HAF_IDX],

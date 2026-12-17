@@ -85,7 +85,7 @@ PARAMETERIZATION_CODES = {
 }
 
 
-def node_encoding_blocks(args):
+def _node_encoding_blocks(args):
     """List the categorical one-hot blocks.
 
     List the categorical one-hot blocks at the end of data.x, in data
@@ -111,7 +111,7 @@ def node_encoding_blocks(args):
     ]
 
 
-def num_encoding_channels(args):
+def _num_encoding_channels(args):
     """Return the total number of categorical encoding channels.
 
     Return the total number of categorical encoding channels at the end
@@ -119,10 +119,10 @@ def num_encoding_channels(args):
 
     Used by: section 4.3, prepare_model_for_inference.
     """
-    return sum(num_channels for _, num_channels, _ in node_encoding_blocks(args))
+    return sum(num_channels for _, num_channels, _ in _node_encoding_blocks(args))
 
 
-def node_input_dim(num_node_features, args):
+def _node_input_dim(num_node_features, args):
     """Return the number of node features per time step.
 
     Return the number of node features per time step that the model
@@ -132,13 +132,15 @@ def node_input_dim(num_node_features, args):
     Used by: MeshGraphNet, CNN.
     """
     unused_channels = sum(
-        num_channels for _, num_channels, used in node_encoding_blocks(args) if not used
+        num_channels
+        for _, num_channels, used in _node_encoding_blocks(args)
+        if not used
     )
 
     return num_node_features - unused_channels
 
 
-def check_encoding_channels(dataset, num_channels, name="dataset"):
+def _check_encoding_channels(dataset, num_channels, name="dataset"):
     """Verify that the last channels contain only zeros and ones.
 
     Verify that the last `num_channels` channels of data.x contain only
@@ -167,7 +169,7 @@ def check_encoding_channels(dataset, num_channels, name="dataset"):
             )
 
 
-def encoding_block_of(name):
+def _encoding_block_of(name):
     """Return the encoding block of an encoding channel name.
 
     Return the encoding block of an encoding channel name
@@ -185,7 +187,7 @@ def encoding_block_of(name):
     return None
 
 
-def encoding_layout_from_names(feature_names):
+def _encoding_layout_from_names(feature_names):
     """Count the channels per encoding block from the feature names.
 
     Count the channels per encoding block from the feature names stored
@@ -210,7 +212,7 @@ def encoding_layout_from_names(feature_names):
     }
 
 
-def match_encodings_to_data(model_args, data_layout):
+def _match_encodings_to_data(model_args, data_layout):
     """Align encoding settings.
 
     Align the encoding settings of a checkpoint with the encoding blocks
@@ -252,7 +254,7 @@ def match_encodings_to_data(model_args, data_layout):
     return model_args
 
 
-def encode_parameterizations(names):
+def _encode_parameterizations(names):
     """Convert a list of parameterization names.
 
     Convert a list of parameterization names to the code string used in
@@ -265,7 +267,7 @@ def encode_parameterizations(names):
     return "".join(PARAMETERIZATION_CODES.get(name, name) for name in names)
 
 
-def selected_parameterizations(model_args):
+def _selected_parameterizations(model_args):
     """Return the parameterizations selected for a model.
 
     Return the parameterizations selected for a model as a list of
@@ -293,7 +295,7 @@ def selected_parameterizations(model_args):
     return [str(name) for name in value]
 
 
-def encoding_layout_for_model(model_args, metadata):
+def _encoding_layout_for_model(model_args, metadata):
     """Return the encoding layout of a test file.
 
     Return the encoding layout of a test file as the model sees it: the
@@ -302,8 +304,8 @@ def encoding_layout_for_model(model_args, metadata):
 
     Used by: prepare_model_for_inference.
     """
-    layout = encoding_layout_from_names(metadata.get("selected_feature_names"))
-    selected = selected_parameterizations(model_args)
+    layout = _encoding_layout_from_names(metadata.get("selected_feature_names"))
+    selected = _selected_parameterizations(model_args)
 
     if layout is not None and selected is not None:
         layout["num_parameterizations"] = len(selected)

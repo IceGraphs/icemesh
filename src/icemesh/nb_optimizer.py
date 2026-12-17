@@ -21,7 +21,7 @@ The scheduler steps once per epoch, after validation.
 import torch.optim as optim
 
 
-def build_optimizer(args, params):
+def _build_optimizer(args, params):
     """Construct the optimizer.
 
     Also construct the optional learning-rate scheduler (see the table

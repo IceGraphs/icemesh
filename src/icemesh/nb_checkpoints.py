@@ -12,10 +12,10 @@ overwrites the earlier one; such runs need their own `model_name`.
 """
 
 import re
-from icemesh.nb_node_encoding import encode_parameterizations
+from icemesh.nb_node_encoding import _encode_parameterizations
 
 
-def make_model_name(args):
+def _make_model_name(args):
     """Build the automatic checkpoint name.
 
     Build the automatic checkpoint name from the architecture settings
@@ -32,7 +32,7 @@ def make_model_name(args):
             return "T" if value else "F"
 
         if isinstance(value, (list, tuple)):
-            return encode_parameterizations(value)
+            return _encode_parameterizations(value)
 
         if isinstance(value, float):
             return f"{value:g}"
@@ -80,7 +80,7 @@ def make_model_name(args):
     return "_".join(parts)
 
 
-def checkpoint_name(args):
+def _checkpoint_name(args):
     """Return the file name (without extension) of a model.
 
     args.model_name when it is set, otherwise the automatic name of
@@ -92,6 +92,6 @@ def checkpoint_name(args):
     name = str(getattr(args, "model_name", "") or "").strip()
 
     if not name:
-        return make_model_name(args)
+        return _make_model_name(args)
 
     return re.sub(r"[^A-Za-z0-9_.-]", "_", name)

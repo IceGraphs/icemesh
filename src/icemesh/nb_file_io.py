@@ -61,7 +61,7 @@ UNIMPORTANT_NAME_PATTERN = re.compile(
 )
 
 
-def shorten_model_identifier(model_identifier):
+def _shorten_model_identifier(model_identifier):
     """Shorten a checkpoint name.
 
     Remove the unimportant <key><value> tokens (UNIMPORTANT_NAME_KEYS)
@@ -72,7 +72,7 @@ def shorten_model_identifier(model_identifier):
     return UNIMPORTANT_NAME_PATTERN.sub("", model_identifier)
 
 
-def make_result_filename(model_identifier, trajectory_identifier, suffix):
+def _make_result_filename(model_identifier, trajectory_identifier, suffix):
     """Build the result file name <model>__<trajectory>_<suffix>.nc.
 
     With the unimportant tokens removed from the model identifier, and
@@ -80,7 +80,7 @@ def make_result_filename(model_identifier, trajectory_identifier, suffix):
 
     Used by: evaluate_models.
     """
-    filename = f"{shorten_model_identifier(model_identifier)}__{trajectory_identifier}_{suffix}.nc"
+    filename = f"{_shorten_model_identifier(model_identifier)}__{trajectory_identifier}_{suffix}.nc"
 
     if len(filename) > MAX_FILENAME_LENGTH:
         raise ValueError(
@@ -91,7 +91,7 @@ def make_result_filename(model_identifier, trajectory_identifier, suffix):
     return filename
 
 
-def save_results_to_netcdf(results, output_path, result_type, compression_level=4):
+def _save_results_to_netcdf(results, output_path, result_type, compression_level=4):
     """Save a nested result dictionary.
 
     As one compressed NetCDF file (see the description above).

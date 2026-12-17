@@ -1,7 +1,7 @@
 """## 4. Data preparation."""
 
 from pathlib import Path
-from icemesh.nb_checkpoints import checkpoint_name
+from icemesh.nb_checkpoints import _checkpoint_name
 from icemesh.nb_configuration import CONFIG
 from icemesh.nb_configuration import DATASET_DIR
 from icemesh.nb_configuration import DATASET_PATTERN
@@ -11,21 +11,21 @@ from icemesh.nb_configuration import SEED
 from icemesh.nb_configuration import SPLIT
 from icemesh.nb_configuration import TESTING_RESULTS_DIR
 from icemesh.nb_configuration import TRAINING_RESULTS_DIR
-from icemesh.nb_model_architecture import choose_model
-from icemesh.nb_node_encoding import check_encoding_channels
-from icemesh.nb_node_encoding import num_encoding_channels
-from icemesh.nb_training import compute_training_stats
-from icemesh.nb_trajectory_files import configure_parameterizations
-from icemesh.nb_trajectory_files import dataset_time_step
-from icemesh.nb_trajectory_files import load_split
-from icemesh.nb_trajectory_files import resolve_data_split
-from icemesh.nb_trajectory_files import test_mode_files
-from icemesh.nb_utilities import prepare_args
-from icemesh.nb_utilities import resolve_device
-from icemesh.nb_utilities import set_seed
+from icemesh.nb_model_architecture import _choose_model
+from icemesh.nb_node_encoding import _check_encoding_channels
+from icemesh.nb_node_encoding import _num_encoding_channels
+from icemesh.nb_training import _compute_training_stats
+from icemesh.nb_trajectory_files import _configure_parameterizations
+from icemesh.nb_trajectory_files import _dataset_time_step
+from icemesh.nb_trajectory_files import _load_split
+from icemesh.nb_trajectory_files import _resolve_data_split
+from icemesh.nb_trajectory_files import _test_mode_files
+from icemesh.nb_utilities import _prepare_args
+from icemesh.nb_utilities import _resolve_device
+from icemesh.nb_utilities import _set_seed
 
 
-def check_settings():
+def _check_settings():
     """### 4.1 Settings check and seed.
 
     `CONFIG` is converted to the settings object `args` and checked
@@ -35,8 +35,8 @@ def check_settings():
     if RUN_MODE not in {"train", "test"}:
         raise ValueError(f"RUN_MODE must be 'train' or 'test', received '{RUN_MODE}'")
 
-    args = prepare_args(CONFIG)
-    set_seed(SEED)
+    args = _prepare_args(CONFIG)
+    _set_seed(SEED)
 
     if not DATASET_DIR.exists():
         raise FileNotFoundError(f"Dataset directory does not exist:\n{DATASET_DIR}")
@@ -55,7 +55,7 @@ def check_settings():
     return args
 
 
-def prepare_split_data(args):
+def _prepare_split_data(args):
     """### 4.2 Data split.
 
     The training, validation and test files are determined as described
@@ -74,7 +74,7 @@ def prepare_split_data(args):
     evaluates.
     """
     if RUN_MODE == "train":
-        split, data_split = resolve_data_split(DATASET_DIR, DATASET_PATTERN, SPLIT)
+        split, data_split = _resolve_data_split(DATASET_DIR, DATASET_PATTERN, SPLIT)
         train_files, val_files, test_files = (
             split["train"],
             split["validation"],
@@ -83,7 +83,7 @@ def prepare_split_data(args):
     else:
         # Test mode: DATASET_DIR holds only test data; every selected
         # file is tested
-        test_files, data_split = test_mode_files(DATASET_DIR, DATASET_PATTERN)
+        test_files, data_split = _test_mode_files(DATASET_DIR, DATASET_PATTERN)
         train_files, val_files = [], []
 
     # The split is saved in the metadata file of the checkpoint
@@ -98,7 +98,7 @@ def prepare_split_data(args):
     # Basal-melt parameterizations from the data (training files; test
     # mode: test files)
     parameterization_files = train_files if RUN_MODE == "train" else test_files
-    found_parameterizations = configure_parameterizations(
+    found_parameterizations = _configure_parameterizations(
         args, [DATASET_DIR / name for name in parameterization_files]
     )
 
@@ -110,7 +110,7 @@ def prepare_split_data(args):
     return (train_files, val_files, test_files, test_filepaths)
 
 
-def load_data(args, train_files, val_files, test_files):
+def _load_data(args, train_files, val_files, test_files):
     """### 4.3 Data loading and checks.
 
     Every split is loaded as a `TrajectoryWindowDataset` (section 3.7)
@@ -129,24 +129,24 @@ def load_data(args, train_files, val_files, test_files):
     compute device are printed.
     """
     if RUN_MODE == "train":
-        train_dataset = load_split(
+        train_dataset = _load_split(
             train_files,
             DATASET_DIR,
             args,
             "training data",
             stride=getattr(args, "start_time_stride", 1),
         )
-        val_dataset = load_split(val_files, DATASET_DIR, args, "validation data")
+        val_dataset = _load_split(val_files, DATASET_DIR, args, "validation data")
     else:
         # Training and validation data are not needed in test mode
         train_dataset = None
         val_dataset = None
 
-    test_dataset = load_split(test_files, DATASET_DIR, args, "testing data")
+    test_dataset = _load_split(test_files, DATASET_DIR, args, "testing data")
 
     # Time step of the model: snapshot_interval_years of the data
     # (identical for all trajectories)
-    args.dt = dataset_time_step([train_dataset, val_dataset, test_dataset])
+    args.dt = _dataset_time_step([train_dataset, val_dataset, test_dataset])
 
     # The encoding channels must be binary (they are static, so one
     # sample per trajectory suffices)
@@ -156,9 +156,9 @@ def load_data(args, train_files, val_files, test_files):
         ("test_dataset", test_dataset),
     ):
         if split_dataset is not None:
-            check_encoding_channels(
+            _check_encoding_channels(
                 split_dataset.first_sample_of_each_trajectory(),
-                num_encoding_channels(args),
+                _num_encoding_channels(args),
                 name=split_name,
             )
 
@@ -191,15 +191,15 @@ def load_data(args, train_files, val_files, test_files):
                 f"{split_name}: {len(split_dataset)} samples from {len(split_dataset.sequences)} trajectories"
             )
 
-    device = resolve_device(args.device)
+    device = _resolve_device(args.device)
     print(f"\nTime step (snapshot_interval_years): {args.dt:g} years")
     print(f"Device: {device}")
-    print(f"Checkpoint name: {checkpoint_name(args)}")
+    print(f"Checkpoint name: {_checkpoint_name(args)}")
 
     return (train_dataset, val_dataset, test_dataset, device)
 
 
-def normalize_data(args, train_dataset):
+def _normalize_data(args, train_dataset):
     """### 4.4 Normalization statistics.
 
     In training mode the normalization statistics are computed from the
@@ -208,7 +208,7 @@ def normalize_data(args, train_dataset):
     own statistics in its metadata file.
     """
     if RUN_MODE == "train":
-        stats_list = compute_training_stats(train_dataset, args)
+        stats_list = _compute_training_stats(train_dataset, args)
 
         print("Training normalization counts")
         print(stats_list[6])
@@ -218,7 +218,7 @@ def normalize_data(args, train_dataset):
     return stats_list
 
 
-def compute_model_summary(args, device, train_dataset, test_dataset):
+def _compute_model_summary(args, device, train_dataset, test_dataset):
     """### 4.5 Model summary.
 
     The configured architecture is built once to report its number of
@@ -229,7 +229,7 @@ def compute_model_summary(args, device, train_dataset, test_dataset):
     """
     summary_sample = train_dataset[0] if RUN_MODE == "train" else test_dataset[0]
 
-    summary_model = choose_model(
+    summary_model = _choose_model(
         summary_sample.x.shape[-1],
         summary_sample.edge_attr.shape[1],
         summary_sample.y.shape[1],
@@ -257,13 +257,13 @@ def prepare_data():
     loading the data, normalizing the data (if necessary), and building
     the architecture once.
     """
-    args = check_settings()
-    train_files, val_files, test_files, test_filepaths = prepare_split_data(args=args)
-    train_dataset, val_dataset, test_dataset, device = load_data(
+    args = _check_settings()
+    train_files, val_files, test_files, test_filepaths = _prepare_split_data(args=args)
+    train_dataset, val_dataset, test_dataset, device = _load_data(
         args, train_files, val_files, test_files
     )
-    stats_list = normalize_data(args, train_dataset)
-    compute_model_summary(args, device, train_dataset, test_dataset)
+    stats_list = _normalize_data(args, train_dataset)
+    _compute_model_summary(args, device, train_dataset, test_dataset)
 
     return (
         args,

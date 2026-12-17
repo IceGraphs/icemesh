@@ -117,12 +117,12 @@ import xarray as xr
 from torch_geometric.data import Data
 from tqdm import tqdm
 from icemesh.nb_basal_melt import DEFAULT_OCEAN_PROFILE
-from icemesh.nb_basal_melt import melt_forcing_attribute
-from icemesh.nb_basal_melt import melt_input_mode
-from icemesh.nb_basal_melt import melt_input_values
-from icemesh.nb_basal_melt import mismip_melt
-from icemesh.nb_basal_melt import ocean_profile_from_attributes
-from icemesh.nb_basal_melt import quadratic_tdeep_melt
+from icemesh.nb_basal_melt import _melt_forcing_attribute
+from icemesh.nb_basal_melt import _melt_input_mode
+from icemesh.nb_basal_melt import _melt_input_values
+from icemesh.nb_basal_melt import _mismip_melt
+from icemesh.nb_basal_melt import _ocean_profile_from_attributes
+from icemesh.nb_basal_melt import _quadratic_tdeep_melt
 from icemesh.nb_constants import BED_IDX
 from icemesh.nb_constants import FORCING_CHANNELS
 from icemesh.nb_constants import H_IDX
@@ -130,9 +130,9 @@ from icemesh.nb_constants import HAF_IDX
 from icemesh.nb_constants import MELT_IDX
 from icemesh.nb_constants import MELT_LAW_CODES
 from icemesh.nb_constants import STATE_CHANNELS
-from icemesh.nb_node_encoding import encoding_block_of
-from icemesh.nb_node_encoding import selected_parameterizations
-from icemesh.nb_targets import velocity_target_mode
+from icemesh.nb_node_encoding import _encoding_block_of
+from icemesh.nb_node_encoding import _selected_parameterizations
+from icemesh.nb_targets import _velocity_target_mode
 
 # Variables of a trajectory_sequence file: (number of dimensions,
 # "integer" or "number")
@@ -160,7 +160,7 @@ TRAJECTORY_ATTRIBUTES = (
 NUM_FIELDS = 8  # physical fields per node (channel table of section 3.1)
 
 
-def trajectory_format_problems(dataset, args=None):
+def _trajectory_format_problems(dataset, args=None):
     """Check a trajectory file against the trajectory_sequence format.
 
     Check an opened trajectory file against the trajectory_sequence
@@ -317,7 +317,7 @@ def trajectory_format_problems(dataset, args=None):
             selected = None
 
     # Melt-forcing scaling and ocean profile (optional attributes)
-    raw_scaling = melt_forcing_attribute(attrs, "scaling_json")
+    raw_scaling = _melt_forcing_attribute(attrs, "scaling_json")
 
     if raw_scaling is not None:
         try:
@@ -435,7 +435,7 @@ def trajectory_format_problems(dataset, args=None):
     if not np.all((encodings == 0) | (encodings == 1)):
         problems.append("'encodings' must contain only 0 and 1")
     elif encoding_names is not None:
-        blocks = [encoding_block_of(str(name)) for name in encoding_names]
+        blocks = [_encoding_block_of(str(name)) for name in encoding_names]
         unknown = [
             name
             for name, block in zip(encoding_names, blocks, strict=True)
@@ -493,7 +493,7 @@ def trajectory_format_problems(dataset, args=None):
     return problems
 
 
-def validate_trajectory_file(netcdf_path, args=None):
+def _validate_trajectory_file(netcdf_path, args=None):
     """Validate a trajectory file.
 
     Check one trajectory file against the trajectory_sequence format and
@@ -516,7 +516,7 @@ def validate_trajectory_file(netcdf_path, args=None):
 
     try:
         with xr.open_dataset(netcdf_path) as dataset:
-            problems = trajectory_format_problems(dataset, args)
+            problems = _trajectory_format_problems(dataset, args)
     except (OSError, ValueError) as exc:
         problems = [f"the file cannot be opened as NetCDF ({exc})"]
 
@@ -529,7 +529,7 @@ def validate_trajectory_file(netcdf_path, args=None):
     return problems
 
 
-def dataset_time_step(datasets):
+def _dataset_time_step(datasets):
     """Return the time step.
 
     In years of the loaded trajectories (snapshot_interval_years).
@@ -570,7 +570,7 @@ def dataset_time_step(datasets):
     return float(values[0])
 
 
-def load_trajectory_sequence(netcdf_path, args=None):
+def _load_trajectory_sequence(netcdf_path, args=None):
     """Read one time-series trajectory file into memory.
 
     The input selection stored in the file
@@ -602,7 +602,7 @@ def load_trajectory_sequence(netcdf_path, args=None):
             "See the section Data format of the introduction."
         )
 
-    problems = trajectory_format_problems(dataset, args)
+    problems = _trajectory_format_problems(dataset, args)
 
     if problems:
         raise ValueError(
@@ -639,7 +639,7 @@ def load_trajectory_sequence(netcdf_path, args=None):
 
     # The scaled melt forcing maps linearly to the forcing itself (for
     # example T_deep) through these bounds
-    raw_scaling = melt_forcing_attribute(attrs, "scaling_json")
+    raw_scaling = _melt_forcing_attribute(attrs, "scaling_json")
     melt_scaling = json.loads(str(raw_scaling)) if raw_scaling is not None else {}
     melt_bounds = melt_scaling.get("bounds")
 
@@ -657,7 +657,7 @@ def load_trajectory_sequence(netcdf_path, args=None):
         # Fixed gammaT and ocean profile of the quadratic T_deep law
         # (melt_input "field")
         "melt_gamma_t": float(attrs.get("gammaT", 0.0)),
-        "melt_ocean_profile": ocean_profile_from_attributes(attrs),
+        "melt_ocean_profile": _ocean_profile_from_attributes(attrs),
         "fields": fields,
         "basal_melt": torch.from_numpy(
             np.asarray(dataset["basal_melt"].values, dtype=np.float32)
@@ -686,7 +686,7 @@ def load_trajectory_sequence(netcdf_path, args=None):
     }
 
 
-def select_sequence_parameterizations(sequence, selected_names):
+def _select_sequence_parameterizations(sequence, selected_names):
     """Keep only the one-hot channels.
 
     Keep only the one-hot channels of the selected parameterizations in
@@ -701,7 +701,7 @@ def select_sequence_parameterizations(sequence, selected_names):
     """
     static_names = sequence["static_names"]
     is_parameterization = [
-        encoding_block_of(name) == "num_parameterizations" for name in static_names
+        _encoding_block_of(name) == "num_parameterizations" for name in static_names
     ]
     parameterization_columns = [i for i, flag in enumerate(is_parameterization) if flag]
     other_columns = [i for i, flag in enumerate(is_parameterization) if not flag]
@@ -730,7 +730,7 @@ def select_sequence_parameterizations(sequence, selected_names):
     return selected_sequence
 
 
-def sequence_melt_law(sequence):
+def _sequence_melt_law(sequence):
     """Return the implemented melt law.
 
     Return the implemented melt law of a trajectory (a key of
@@ -749,7 +749,7 @@ def sequence_melt_law(sequence):
 
     if (
         parameterization == "quadratic"
-        and melt_forcing_attribute(metadata, "name") == "T_deep"
+        and _melt_forcing_attribute(metadata, "name") == "T_deep"
         and sequence.get("melt_gamma_t", 0.0) > 0
     ):
         return "quadratic_tdeep"
@@ -757,7 +757,7 @@ def sequence_melt_law(sequence):
     return None
 
 
-def set_sequence_melt_input(sequence, melt_input):
+def _set_sequence_melt_input(sequence, melt_input):
     """Choose the basal-melt input of the model.
 
     For a trajectory (args.melt_input, see MELT_INPUT_CODES).
@@ -771,11 +771,11 @@ def set_sequence_melt_input(sequence, melt_input):
 
     Used by: load_split, load_trajectory_for_model.
     """
-    melt_input = melt_input_mode(melt_input)
+    melt_input = _melt_input_mode(melt_input)
     melt_law = "forcing"
 
     if melt_input == "field":
-        melt_law = sequence_melt_law(sequence)
+        melt_law = _sequence_melt_law(sequence)
 
         if melt_law is None:
             raise ValueError(
@@ -796,7 +796,7 @@ def set_sequence_melt_input(sequence, melt_input):
     return selected_sequence
 
 
-def step_basal_melt(sequence, t):
+def _step_basal_melt(sequence, t):
     """Return the basal melt [m/yr].
 
     Return the basal melt [m/yr] that drives the step t -> t+1, for the
@@ -815,7 +815,7 @@ def step_basal_melt(sequence, t):
     Used by: build_window.
     """
     fields = sequence["fields"]
-    melt_law = sequence_melt_law(sequence)
+    melt_law = _sequence_melt_law(sequence)
 
     if melt_law is not None and sequence.get("melt_bounds") is not None:
         bounds = sequence["melt_bounds"]
@@ -823,9 +823,9 @@ def step_basal_melt(sequence, t):
         h, bed, haf = fields[t][:, H_IDX], fields[t][:, BED_IDX], fields[t][:, HAF_IDX]
 
         if melt_law == "mismip":
-            return mismip_melt(h, bed, haf, forcing)
+            return _mismip_melt(h, bed, haf, forcing)
 
-        return quadratic_tdeep_melt(
+        return _quadratic_tdeep_melt(
             h,
             bed,
             haf,
@@ -837,7 +837,7 @@ def step_basal_melt(sequence, t):
     return sequence["basal_melt"][t + 1]
 
 
-def build_window(sequence, t, past_steps, future_steps):
+def _build_window(sequence, t, past_steps, future_steps):
     """Build one sample of a trajectory with start time index t.
 
     See the sample table above for details.
@@ -891,7 +891,7 @@ def build_window(sequence, t, past_steps, future_steps):
     for s in range(t - past_steps, t + 1):
         frame = fields[s].clone()
         frame[:, FORCING_CHANNELS] = fields[s + 1][:, FORCING_CHANNELS]
-        frame[:, MELT_IDX] = melt_input_values(
+        frame[:, MELT_IDX] = _melt_input_values(
             frame[:, H_IDX],
             frame[:, BED_IDX],
             frame[:, HAF_IDX],
@@ -936,7 +936,7 @@ def build_window(sequence, t, past_steps, future_steps):
         time_index=int(sequence["time_index"][t]),
         trajectory_id=sequence["trajectory_id"],
         # Melt of the step t -> t+1 for the physics loss (not an input)
-        basal_melt=step_basal_melt(sequence, t),
+        basal_melt=_step_basal_melt(sequence, t),
         # Scaled melt forcing of the step t -> t+1, its bounds and the
         # chosen input, to rebuild the melt input after noise and in
         # rollouts
@@ -1029,7 +1029,7 @@ class TrajectoryWindowDataset(torch.utils.data.Dataset):
             return [self[i] for i in range(*item.indices(len(self)))]
 
         sequence_index, t = self.index[item]
-        return build_window(
+        return _build_window(
             self.sequences[sequence_index], t, self.past_steps, self.future_steps
         )
 
@@ -1061,7 +1061,7 @@ SPLIT_NAMES = ("train", "validation", "test")
 SPLIT_MODES = ("per_group", "random")
 
 
-def matches_dataset_pattern(filename, pattern):
+def _matches_dataset_pattern(filename, pattern):
     """Check whether the filename matches the pattern.
 
     Return True when the base name of a file ends in .nc and matches the
@@ -1074,7 +1074,7 @@ def matches_dataset_pattern(filename, pattern):
     return name.endswith(".nc") and fnmatch.fnmatch(name, (pattern or "") + "*")
 
 
-def list_trajectory_files(directory, pattern):
+def _list_trajectory_files(directory, pattern):
     """Return the names of the .nc files.
 
     Return the names of the .nc files directly in `directory` that match
@@ -1090,11 +1090,11 @@ def list_trajectory_files(directory, pattern):
     return sorted(
         path.name
         for path in directory.iterdir()
-        if path.is_file() and matches_dataset_pattern(path.name, pattern)
+        if path.is_file() and _matches_dataset_pattern(path.name, pattern)
     )
 
 
-def as_name_list(value):
+def _as_name_list(value):
     """Return a setting as a list of names.
 
     Return a setting that may be None, one name or a list of names as a
@@ -1111,7 +1111,7 @@ def as_name_list(value):
     return list(value)
 
 
-def attribute_value(value):
+def _attribute_value(value):
     """Convert a NetCDF attribute value to a plain Python value.
 
     Convert a NetCDF attribute value to a plain Python value (number,
@@ -1121,7 +1121,7 @@ def attribute_value(value):
     Used by: split_attributes.
     """
     if isinstance(value, np.ndarray):
-        values = [attribute_value(v) for v in value.reshape(-1)]
+        values = [_attribute_value(v) for v in value.reshape(-1)]
         return values[0] if len(values) == 1 else tuple(values)
 
     if isinstance(value, np.generic):
@@ -1130,7 +1130,7 @@ def attribute_value(value):
     return value
 
 
-def split_attributes(dataset_dir, files, attribute_names):
+def _split_attributes(dataset_dir, files, attribute_names):
     """Read global attributes from every file without loading the data.
 
     Missing attributes of all files are reported together.
@@ -1155,7 +1155,7 @@ def split_attributes(dataset_dir, files, attribute_names):
             attrs = {key: dataset.getncattr(key) for key in dataset.ncattrs()}
 
         values[name] = {
-            key: attribute_value(attrs[key]) for key in attribute_names if key in attrs
+            key: _attribute_value(attrs[key]) for key in attribute_names if key in attrs
         }
         missing.extend(f"{name}: {key}" for key in attribute_names if key not in attrs)
 
@@ -1171,7 +1171,7 @@ def split_attributes(dataset_dir, files, attribute_names):
     return values
 
 
-def group_files(files, attributes, group_attributes):
+def _group_files(files, attributes, group_attributes):
     """Form the groups of the per_group split.
 
     Files with the same values of the group attributes form one group.
@@ -1193,7 +1193,7 @@ def group_files(files, attributes, group_attributes):
     return {label: sorted(members) for label, members in sorted(groups.items())}
 
 
-def per_group_split(groups, test_per_group, validation_per_group):
+def _per_group_split(groups, test_per_group, validation_per_group):
     """Split every group in file-name order.
 
     Split every group in file-name order: the first `test_per_group`
@@ -1241,7 +1241,7 @@ def per_group_split(groups, test_per_group, validation_per_group):
     return split
 
 
-def random_split(files, fractions, seed):
+def _random_split(files, fractions, seed):
     """Shuffle the files and divide them.
 
     Shuffle the files with `seed` and divide them according to fractions
@@ -1279,7 +1279,7 @@ def random_split(files, fractions, seed):
     }
 
 
-def split_data(dataset_dir, files, settings):
+def _split_data(dataset_dir, files, settings):
     """Split trajectory files.
 
     Split trajectory files according to SPLIT (section 2): "per_group"
@@ -1305,20 +1305,20 @@ def split_data(dataset_dir, files, settings):
         )
 
     if mode == "random":
-        split = random_split(
+        split = _random_split(
             files, settings.get("fractions", [0.8, 0.1, 0.1]), settings.get("seed", 0)
         )
     else:
-        group_attributes = as_name_list(settings.get("group_attribute"))
+        group_attributes = _as_name_list(settings.get("group_attribute"))
 
         if not group_attributes:
             raise ValueError(
                 "SPLIT['mode'] = 'per_group' needs SPLIT['group_attribute']; use 'random' otherwise"
             )
 
-        attributes = split_attributes(dataset_dir, files, group_attributes)
-        groups = group_files(files, attributes, group_attributes)
-        split = per_group_split(
+        attributes = _split_attributes(dataset_dir, files, group_attributes)
+        groups = _group_files(files, attributes, group_attributes)
+        split = _per_group_split(
             groups,
             settings.get("test_per_group", 1),
             settings.get("validation_per_group", 1),
@@ -1328,7 +1328,7 @@ def split_data(dataset_dir, files, settings):
     return {name: sorted(split[name]) for name in SPLIT_NAMES}
 
 
-def json_safe(value):
+def _json_safe(value):
     """Return a settings value that is safe to store in JSON.
 
     Return a settings value with Path objects replaced by strings (also
@@ -1340,15 +1340,15 @@ def json_safe(value):
         return str(value)
 
     if isinstance(value, dict):
-        return {key: json_safe(item) for key, item in value.items()}
+        return {key: _json_safe(item) for key, item in value.items()}
 
     if isinstance(value, (list, tuple)):
-        return [json_safe(item) for item in value]
+        return [_json_safe(item) for item in value]
 
     return value
 
 
-def resolve_data_split(dataset_dir, pattern, settings):
+def _resolve_data_split(dataset_dir, pattern, settings):
     """Split the training, validation and test files of training mode.
 
     Determine the training, validation and test files of training mode
@@ -1370,14 +1370,14 @@ def resolve_data_split(dataset_dir, pattern, settings):
     """
     dataset_dir = Path(dataset_dir)
     settings = dict(settings or {})
-    files = list_trajectory_files(dataset_dir, pattern)
+    files = _list_trajectory_files(dataset_dir, pattern)
 
     if not files:
         raise FileNotFoundError(
             f"No .nc files matching {pattern!r} were found in:\n{dataset_dir}"
         )
 
-    split = split_data(dataset_dir, files, settings)
+    split = _split_data(dataset_dir, files, settings)
 
     empty = [name for name in SPLIT_NAMES if not split[name]]
 
@@ -1395,13 +1395,13 @@ def resolve_data_split(dataset_dir, pattern, settings):
     description = {
         "source": "SPLIT",
         "pattern": pattern,
-        "settings": json_safe(settings),
+        "settings": _json_safe(settings),
     }
 
     return split, description
 
 
-def test_mode_files(dataset_dir, pattern):
+def _test_mode_files(dataset_dir, pattern):
     """Return the files of test mode.
 
     Return the files of test mode: every .nc file directly in
@@ -1413,7 +1413,7 @@ def test_mode_files(dataset_dir, pattern):
 
     Used by: section 4.2.
     """
-    files = list_trajectory_files(dataset_dir, pattern)
+    files = _list_trajectory_files(dataset_dir, pattern)
 
     if not files:
         raise FileNotFoundError(
@@ -1429,7 +1429,7 @@ def test_mode_files(dataset_dir, pattern):
     }
 
 
-def file_parameterizations(netcdf_path):
+def _file_parameterizations(netcdf_path):
     """Return the basal-melt parameterization information.
 
     Return the basal-melt parameterization information of a trajectory
@@ -1471,7 +1471,7 @@ def file_parameterizations(netcdf_path):
             index - NUM_FIELDS
             for index in selected
             if index >= NUM_FIELDS
-            and encoding_block_of(encoding_names[index - NUM_FIELDS])
+            and _encoding_block_of(encoding_names[index - NUM_FIELDS])
             == "num_parameterizations"
         ]
 
@@ -1490,7 +1490,7 @@ def file_parameterizations(netcdf_path):
     return channels, (active[0] if active else None)
 
 
-def configure_parameterizations(args, filepaths):
+def _configure_parameterizations(args, filepaths):
     """Set the basal-melt parameterization settings.
 
     Set the basal-melt parameterization settings of `args` from the
@@ -1521,7 +1521,7 @@ def configure_parameterizations(args, filepaths):
     found = []
 
     for path in filepaths:
-        channels, active = file_parameterizations(path)
+        channels, active = _file_parameterizations(path)
         channels_per_file[Path(path).name] = channels
 
         if active is not None and active not in found:
@@ -1569,7 +1569,7 @@ def configure_parameterizations(args, filepaths):
     return found
 
 
-def load_split(file_list, dataset_dir, args, split_name, stride=1):
+def _load_split(file_list, dataset_dir, args, split_name, stride=1):
     """Load the trajectory files of one split.
 
     Load the trajectory files of one split as a TrajectoryWindowDataset
@@ -1589,19 +1589,19 @@ def load_split(file_list, dataset_dir, args, split_name, stride=1):
 
     Used by: section 4.3.
     """
-    selected = selected_parameterizations(args)
+    selected = _selected_parameterizations(args)
     melt_input = getattr(args, "melt_input", "forcing")
-    velocity_target = velocity_target_mode(args)
+    velocity_target = _velocity_target_mode(args)
 
     sequences = []
 
     for filename in tqdm(file_list, desc=f"Loading {split_name}", unit="file"):
-        sequence = load_trajectory_sequence(Path(dataset_dir) / filename, args)
+        sequence = _load_trajectory_sequence(Path(dataset_dir) / filename, args)
 
         if selected is not None:
-            sequence = select_sequence_parameterizations(sequence, selected)
+            sequence = _select_sequence_parameterizations(sequence, selected)
 
-        sequence = set_sequence_melt_input(sequence, melt_input)
+        sequence = _set_sequence_melt_input(sequence, melt_input)
         sequence["velocity_target"] = velocity_target
 
         sequences.append(sequence)
@@ -1614,7 +1614,7 @@ def load_split(file_list, dataset_dir, args, split_name, stride=1):
     )
 
 
-def load_trajectory_for_model(trajectory_path, past_steps, model_args=None):
+def _load_trajectory_for_model(trajectory_path, past_steps, model_args=None):
     """Load the test samples of one trajectory.
 
     Load the test samples of one trajectory as a saved model expects
@@ -1633,15 +1633,15 @@ def load_trajectory_for_model(trajectory_path, past_steps, model_args=None):
     Used by: prepare_model_for_inference, load_reference_trajectory,
     evaluate_single_step_trajectory, evaluate_rollout_trajectory.
     """
-    sequence = load_trajectory_sequence(trajectory_path)
+    sequence = _load_trajectory_sequence(trajectory_path)
     metadata = sequence["metadata"]
 
     selected = (
-        selected_parameterizations(model_args) if model_args is not None else None
+        _selected_parameterizations(model_args) if model_args is not None else None
     )
 
     if selected is not None:
-        sequence = select_sequence_parameterizations(sequence, selected)
+        sequence = _select_sequence_parameterizations(sequence, selected)
 
     # Melt input of the model (older checkpoints without the setting:
     # the stored forcing)
@@ -1650,8 +1650,8 @@ def load_trajectory_for_model(trajectory_path, past_steps, model_args=None):
         if model_args is not None
         else "forcing"
     )
-    sequence = set_sequence_melt_input(sequence, melt_input)
-    sequence["velocity_target"] = velocity_target_mode(model_args)
+    sequence = _set_sequence_melt_input(sequence, melt_input)
+    sequence["velocity_target"] = _velocity_target_mode(model_args)
 
     dataset = TrajectoryWindowDataset([sequence], past_steps=past_steps, future_steps=1)
 

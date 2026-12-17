@@ -22,7 +22,7 @@ import warnings
 import torch
 
 
-def compute_stats(data_list, eps=1e-8):
+def _compute_stats(data_list, eps=1e-8):
     """Compute graph features.
 
     Compute the featurewise mean and standard deviation of the node
@@ -104,7 +104,7 @@ def compute_stats(data_list, eps=1e-8):
     )
 
 
-def normalize(tensor, mean_vec, std_vec):
+def _normalize(tensor, mean_vec, std_vec):
     """Normalize featurewise along the last dimension.
 
     The computation is (tensor - mean) / std.
@@ -118,7 +118,7 @@ def normalize(tensor, mean_vec, std_vec):
     return (tensor - mean_vec) / std_vec
 
 
-def unnormalize(tensor, mean_vec, std_vec):
+def _unnormalize(tensor, mean_vec, std_vec):
     """Inverse of normalize: tensor * std + mean.
 
     Used by: loss_terms, rollout_squared_errors,
@@ -127,7 +127,7 @@ def unnormalize(tensor, mean_vec, std_vec):
     return tensor * std_vec + mean_vec
 
 
-def normalize_node_features(x, mean_vec_x, std_vec_x, encoding_blocks):
+def _normalize_node_features(x, mean_vec_x, std_vec_x, encoding_blocks):
     """Normalize node features [..., F].
 
     Specifically the features that end with categorical encoding blocks.
@@ -178,9 +178,9 @@ def normalize_node_features(x, mean_vec_x, std_vec_x, encoding_blocks):
         )
 
     if C == 0:
-        return normalize(x, mean_vec_x, std_vec_x)
+        return _normalize(x, mean_vec_x, std_vec_x)
 
-    parts = [normalize(x[..., : F - C], mean_vec_x[: F - C], std_vec_x[: F - C])]
+    parts = [_normalize(x[..., : F - C], mean_vec_x[: F - C], std_vec_x[: F - C])]
     start = F - C
 
     for _, num_channels, used in encoding_blocks:
@@ -193,7 +193,7 @@ def normalize_node_features(x, mean_vec_x, std_vec_x, encoding_blocks):
     return torch.cat(parts, dim=-1)
 
 
-def stats_to_device(stats_list, device):
+def _stats_to_device(stats_list, device):
     """Move the statistics to a device.
 
     Convert the statistics list [mean_x, std_x, mean_edge, std_edge,

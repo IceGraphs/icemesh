@@ -51,7 +51,7 @@ measures the accumulated error in typical one-step changes.
 import copy
 import numpy as np
 import torch
-from icemesh.nb_basal_melt import update_melt_input
+from icemesh.nb_basal_melt import _update_melt_input
 from icemesh.nb_constants import BED_IDX
 from icemesh.nb_constants import H_IDX
 from icemesh.nb_constants import HAF_IDX
@@ -63,12 +63,12 @@ from icemesh.nb_constants import SMB_IDX
 from icemesh.nb_constants import SURFACE_IDX
 from icemesh.nb_constants import U_IDX
 from icemesh.nb_constants import V_IDX
-from icemesh.nb_normalization import unnormalize
+from icemesh.nb_normalization import _unnormalize
 
 VELOCITY_TARGETS = ("tendency", "state")
 
 
-def velocity_target_mode(args):
+def _velocity_target_mode(args):
     """Return the velocity target of a model.
 
     Return the velocity target of a model: "tendency" (default, also for
@@ -90,7 +90,7 @@ def velocity_target_mode(args):
     return mode
 
 
-def next_state_from_prediction(current_state, prediction_y, dt, mode):
+def _next_state_from_prediction(current_state, prediction_y, dt, mode):
     """Compute the next state from the current state and the prediction.
 
     Compute the next [u, v, h] from the current state and the predicted
@@ -111,7 +111,7 @@ def next_state_from_prediction(current_state, prediction_y, dt, mode):
     return current_state + dt * prediction_y
 
 
-def state_error_scale(std_vec_y, dt, mode):
+def _state_error_scale(std_vec_y, dt, mode):
     """Return the scale of state errors.
 
     Return the scale of state errors in the rollout loss, the size of
@@ -128,7 +128,7 @@ def state_error_scale(std_vec_y, dt, mode):
     return std_vec_y * dt
 
 
-def velocity_step_std(dataset, dt, max_samples=200):
+def _velocity_step_std(dataset, dt, max_samples=200):
     """Estimate the typical one-step change.
 
     Estimate the typical one-step change of u and v ([2], physical units
@@ -150,7 +150,7 @@ def velocity_step_std(dataset, dt, max_samples=200):
     return torch.cat(changes, dim=0).std(dim=0)
 
 
-def ice_surface(bed, h):
+def _ice_surface(bed, h):
     """Compute the surface elevation.
 
     Compute the surface elevation from bedrock and thickness as in
@@ -163,7 +163,7 @@ def ice_surface(bed, h):
     return torch.maximum(bed + h, SEA_LEVEL + h * (1.0 - RHO_ICE / RHO_OCEAN))
 
 
-def height_above_flotation(bed, h):
+def _height_above_flotation(bed, h):
     """Compute the height above flotation.
 
     Compute the height above flotation as in Kori-ULB (Floatation.m):
@@ -177,7 +177,7 @@ def height_above_flotation(bed, h):
     return bed - SEA_LEVEL + h * RHO_ICE / RHO_OCEAN
 
 
-def next_input_snapshot(last_snapshot, next_state, forcing, data):
+def _next_input_snapshot(last_snapshot, next_state, forcing, data):
     """Build the input snapshot of the next time step.
 
     Build the input snapshot of the next time step from the last input
@@ -212,17 +212,17 @@ def next_input_snapshot(last_snapshot, next_state, forcing, data):
     snapshot[:, MELT_IDX] = forcing[:, 1]
 
     # Geometry derived from the predicted thickness
-    snapshot[:, SURFACE_IDX] = ice_surface(bed, h)
-    snapshot[:, HAF_IDX] = height_above_flotation(bed, h)
+    snapshot[:, SURFACE_IDX] = _ice_surface(bed, h)
+    snapshot[:, HAF_IDX] = _height_above_flotation(bed, h)
 
     # Melt input from the melt forcing and, for melt_input "field", the
     # geometry
-    update_melt_input(snapshot, data, forcing[:, 1])
+    _update_melt_input(snapshot, data, forcing[:, 1])
 
     return snapshot
 
 
-def add_training_noise(batch, sigma_noise, noise_scale, dt, velocity_target):
+def _add_training_noise(batch, sigma_noise, noise_scale, dt, velocity_target):
     """Add Gaussian noise to the current training batch.
 
     Add Gaussian noise to the current u, v and h of a training batch and
@@ -255,13 +255,13 @@ def add_training_noise(batch, sigma_noise, noise_scale, dt, velocity_target):
     noisy_h = noisy_x[:, -1, H_IDX]
     noisy_bed = noisy_x[:, -1, BED_IDX]
 
-    noisy_x[:, -1, SURFACE_IDX] = ice_surface(noisy_bed, noisy_h)
-    noisy_x[:, -1, HAF_IDX] = height_above_flotation(noisy_bed, noisy_h)
+    noisy_x[:, -1, SURFACE_IDX] = _ice_surface(noisy_bed, noisy_h)
+    noisy_x[:, -1, HAF_IDX] = _height_above_flotation(noisy_bed, noisy_h)
 
     # The computed melt field (melt_input "field") depends on the
     # geometry
     if getattr(batch, "melt_parameter", None) is not None:
-        update_melt_input(noisy_x[:, -1, :], batch, batch.melt_parameter)
+        _update_melt_input(noisy_x[:, -1, :], batch, batch.melt_parameter)
 
     batch.x = noisy_x
 
@@ -276,7 +276,7 @@ def add_training_noise(batch, sigma_noise, noise_scale, dt, velocity_target):
     return batch
 
 
-def predict(model, data, stats, use_amp=False):
+def _predict(model, data, stats, use_amp=False):
     """Run the model on one sample or batch.
 
     Run the model on one sample or batch and return the normalized
@@ -308,7 +308,7 @@ def predict(model, data, stats, use_amp=False):
     return prediction.float()
 
 
-def rollout_squared_errors(
+def _rollout_squared_errors(
     model, data, stats, num_steps, dt, velocity_target, use_amp=False
 ):
     """Apply the model autoregressively.
@@ -344,7 +344,7 @@ def rollout_squared_errors(
     if num_steps < 1:
         raise ValueError("At least one future rollout step is required")
 
-    error_scale = state_error_scale(stats["std_y"], dt, velocity_target)
+    error_scale = _state_error_scale(stats["std_y"], dt, velocity_target)
 
     rollout_x = data.x.clone()
     squared_errors = []
@@ -356,12 +356,12 @@ def rollout_squared_errors(
 
         # Predicted target in physical units and the resulting next
         # state
-        prediction_y = unnormalize(
-            predict(model, rollout_data, stats, use_amp),
+        prediction_y = _unnormalize(
+            _predict(model, rollout_data, stats, use_amp),
             stats["mean_y"],
             stats["std_y"],
         )
-        predicted_next_state = next_state_from_prediction(
+        predicted_next_state = _next_state_from_prediction(
             rollout_x[:, -1, :3], prediction_y, dt, velocity_target
         )
 
@@ -370,7 +370,7 @@ def rollout_squared_errors(
         squared_errors.append(error**2)
 
         # Shift the history and append the predicted snapshot
-        next_snapshot = next_input_snapshot(
+        next_snapshot = _next_input_snapshot(
             rollout_x[:, -1, :],
             predicted_next_state,
             data.future_forcings[:, step, :],

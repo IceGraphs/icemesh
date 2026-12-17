@@ -38,7 +38,7 @@ from icemesh.nb_constants import V_IDX
 from icemesh.nb_utilities import objectview
 
 
-def model_metadata_path(model_dir, checkpoint_file):
+def _model_metadata_path(model_dir, checkpoint_file):
     """Return the path of the metadata file.
 
     Return the path of the metadata file <name>_metadata.nc of a
@@ -49,7 +49,7 @@ def model_metadata_path(model_dir, checkpoint_file):
     return Path(model_dir) / f"{Path(checkpoint_file).stem}_metadata.nc"
 
 
-def describe_dataset(dataset):
+def _describe_dataset(dataset):
     """Summarize a TrajectoryWindowDataset for the metadata file.
 
     Numbers of trajectories, seeds and samples, trajectories per
@@ -114,7 +114,7 @@ def describe_dataset(dataset):
     }
 
 
-def input_feature_names(dataset):
+def _input_feature_names(dataset):
     """Return the names of the model input channels.
 
     Return the names of the model input channels of a
@@ -135,7 +135,7 @@ def input_feature_names(dataset):
     )
 
 
-def save_model_metadata(
+def _save_model_metadata(
     path, args, stats_list, feature_names=None, datasets=None, training=None
 ):
     """Write the metadata file of a checkpoint (see the table above).
@@ -199,7 +199,7 @@ def save_model_metadata(
     dataset.close()
 
 
-def load_model_metadata(model_dir, checkpoint_file):
+def _load_model_metadata(model_dir, checkpoint_file):
     """Read the metadata file <name>_metadata.nc of a checkpoint.
 
     Returns:
@@ -209,7 +209,7 @@ def load_model_metadata(model_dir, checkpoint_file):
 
     Used by: required_model_metadata.
     """
-    path = model_metadata_path(model_dir, checkpoint_file)
+    path = _model_metadata_path(model_dir, checkpoint_file)
 
     if not path.is_file():
         return None
@@ -239,37 +239,37 @@ def load_model_metadata(model_dir, checkpoint_file):
     }
 
 
-def required_model_metadata(model_dir, checkpoint_file):
+def _required_model_metadata(model_dir, checkpoint_file):
     """Return the metadata of a checkpoint (load_model_metadata).
 
     Raise an error when the checkpoint has no metadata file.
 
     Used by: load_model_stats, load_model_args.
     """
-    metadata = load_model_metadata(model_dir, checkpoint_file)
+    metadata = _load_model_metadata(model_dir, checkpoint_file)
 
     if metadata is None:
         raise FileNotFoundError(
-            f"{checkpoint_file} has no metadata file {model_metadata_path(model_dir, checkpoint_file).name} in {model_dir}. "
+            f"{checkpoint_file} has no metadata file {_model_metadata_path(model_dir, checkpoint_file).name} in {model_dir}. "
             "Every checkpoint needs this file for testing; it is written by train."
         )
 
     return metadata
 
 
-def load_model_stats(model_dir, checkpoint_file):
+def _load_model_stats(model_dir, checkpoint_file):
     """Return the normalization statistics of a checkpoint.
 
     From its metadata file.
 
     Used by: prepare_model_for_inference.
     """
-    return required_model_metadata(model_dir, checkpoint_file)["stats"]
+    return _required_model_metadata(model_dir, checkpoint_file)["stats"]
 
 
-def load_model_args(model_dir, checkpoint_file):
+def _load_model_args(model_dir, checkpoint_file):
     """Return the settings of a saved model from its metadata file.
 
     Used by: prepare_model_for_inference.
     """
-    return required_model_metadata(model_dir, checkpoint_file)["args"]
+    return _required_model_metadata(model_dir, checkpoint_file)["args"]

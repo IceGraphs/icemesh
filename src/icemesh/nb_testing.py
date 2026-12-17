@@ -85,19 +85,19 @@ within the Windows limit of 255 characters.
 from pathlib import Path
 import numpy as np
 import torch
-from icemesh.nb_metadata import load_model_args
-from icemesh.nb_metadata import load_model_stats
-from icemesh.nb_model_architecture import choose_model
-from icemesh.nb_node_encoding import check_encoding_channels
-from icemesh.nb_node_encoding import encoding_layout_for_model
-from icemesh.nb_node_encoding import match_encodings_to_data
-from icemesh.nb_node_encoding import num_encoding_channels
-from icemesh.nb_normalization import stats_to_device
-from icemesh.nb_trajectory_files import load_trajectory_for_model
-from icemesh.nb_utilities import resolve_device
+from icemesh.nb_metadata import _load_model_args
+from icemesh.nb_metadata import _load_model_stats
+from icemesh.nb_model_architecture import _choose_model
+from icemesh.nb_node_encoding import _check_encoding_channels
+from icemesh.nb_node_encoding import _encoding_layout_for_model
+from icemesh.nb_node_encoding import _match_encodings_to_data
+from icemesh.nb_node_encoding import _num_encoding_channels
+from icemesh.nb_normalization import _stats_to_device
+from icemesh.nb_trajectory_files import _load_trajectory_for_model
+from icemesh.nb_utilities import _resolve_device
 
 
-def resolve_model_past_steps(model_args, fallback_past_steps):
+def _resolve_model_past_steps(model_args, fallback_past_steps):
     """Return the history length of a saved model.
 
     This contains: model_args.past_steps, or
@@ -111,7 +111,7 @@ def resolve_model_past_steps(model_args, fallback_past_steps):
     return int(fallback_past_steps)
 
 
-def prepare_model_for_inference(
+def _prepare_model_for_inference(
     run_name, checkpoint_file, test_filepaths, args, model_dir
 ):
     """Restore one saved model for single-step or rollout testing.
@@ -136,9 +136,9 @@ def prepare_model_for_inference(
     Used by: evaluate_models.
     """
     # Settings of the checkpoint (metadata file)
-    model_args = load_model_args(model_dir, checkpoint_file)
+    model_args = _load_model_args(model_dir, checkpoint_file)
 
-    past_steps = resolve_model_past_steps(
+    past_steps = _resolve_model_past_steps(
         model_args=model_args, fallback_past_steps=args.past_steps
     )
 
@@ -147,7 +147,7 @@ def prepare_model_for_inference(
 
     # Device of the checkpoint settings, or the CPU when CUDA is not
     # available
-    device = resolve_device(getattr(model_args, "device", args.device))
+    device = _resolve_device(getattr(model_args, "device", args.device))
 
     # The model must be applied with the time step it was trained with
     dt = float(args.dt)
@@ -165,7 +165,7 @@ def prepare_model_for_inference(
         raise FileNotFoundError(f"Checkpoint not found:\n{model_path}")
 
     # Normalization statistics from the metadata file
-    stats = load_model_stats(model_dir, model_path.name)
+    stats = _load_model_stats(model_dir, model_path.name)
 
     if not isinstance(stats, (list, tuple)):
         raise TypeError(
@@ -178,7 +178,7 @@ def prepare_model_for_inference(
         )
 
     # Model dimensions from one test sample
-    sample_dataset, sample_metadata = load_trajectory_for_model(
+    sample_dataset, sample_metadata = _load_trajectory_for_model(
         test_filepaths[0], past_steps, model_args
     )
 
@@ -196,17 +196,17 @@ def prepare_model_for_inference(
 
     # Align the encoding blocks of the checkpoint with the channels in
     # the data
-    match_encodings_to_data(
-        model_args, encoding_layout_for_model(model_args, sample_metadata)
+    _match_encodings_to_data(
+        model_args, _encoding_layout_for_model(model_args, sample_metadata)
     )
-    check_encoding_channels(
+    _check_encoding_channels(
         sample_dataset[:1],
-        num_encoding_channels(model_args),
+        _num_encoding_channels(model_args),
         name=Path(test_filepaths[0]).name,
     )
 
     # Rebuild the architecture and restore the saved weights
-    model = choose_model(
+    model = _choose_model(
         num_node_features,
         num_edge_features,
         num_output_features,
@@ -232,6 +232,6 @@ def prepare_model_for_inference(
         "device": device,
         "dt": dt,
         "num_trainable": num_trainable,
-        "stats_cpu": stats_to_device(stats, torch.device("cpu")),
-        "stats": stats_to_device(stats, device),
+        "stats_cpu": _stats_to_device(stats, torch.device("cpu")),
+        "stats": _stats_to_device(stats, device),
     }

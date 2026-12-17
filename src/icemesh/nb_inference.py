@@ -41,35 +41,35 @@ from icemesh.nb_configuration import SINGLE_STEP_MODELS
 from icemesh.nb_configuration import TESTING_RESULTS_DIR
 from icemesh.nb_constants import BED_IDX
 from icemesh.nb_constants import H_IDX
-from icemesh.nb_file_io import make_result_filename
-from icemesh.nb_file_io import save_results_to_netcdf
-from icemesh.nb_mesh_evaluation import area_weighted_errors_over_points
-from icemesh.nb_mesh_evaluation import area_weighted_rms
-from icemesh.nb_mesh_evaluation import barycentric_interpolate
-from icemesh.nb_mesh_evaluation import barycentric_interpolate_time_series
-from icemesh.nb_mesh_evaluation import calculate_area_weighted_errors
-from icemesh.nb_mesh_evaluation import constant_tendency_states
-from icemesh.nb_mesh_evaluation import evaluation_metrics
-from icemesh.nb_mesh_evaluation import evaluation_region_masks
-from icemesh.nb_mesh_evaluation import reference_quantities
-from icemesh.nb_mesh_operators import continuity_residual
-from icemesh.nb_normalization import normalize
-from icemesh.nb_normalization import unnormalize
-from icemesh.nb_reference_map import calculate_nodal_area_weights
-from icemesh.nb_reference_map import evaluation_map_results
-from icemesh.nb_reference_map import evaluation_reference_map
-from icemesh.nb_reference_map import face_to_triangle_matrix
-from icemesh.nb_reference_map import load_reference_trajectory
-from icemesh.nb_targets import ice_surface
-from icemesh.nb_targets import next_input_snapshot
-from icemesh.nb_targets import next_state_from_prediction
-from icemesh.nb_targets import predict
-from icemesh.nb_targets import velocity_target_mode
-from icemesh.nb_testing import prepare_model_for_inference
-from icemesh.nb_trajectory_files import load_trajectory_for_model
+from icemesh.nb_file_io import _make_result_filename
+from icemesh.nb_file_io import _save_results_to_netcdf
+from icemesh.nb_mesh_evaluation import _area_weighted_errors_over_points
+from icemesh.nb_mesh_evaluation import _area_weighted_rms
+from icemesh.nb_mesh_evaluation import _barycentric_interpolate
+from icemesh.nb_mesh_evaluation import _barycentric_interpolate_time_series
+from icemesh.nb_mesh_evaluation import _calculate_area_weighted_errors
+from icemesh.nb_mesh_evaluation import _constant_tendency_states
+from icemesh.nb_mesh_evaluation import _evaluation_metrics
+from icemesh.nb_mesh_evaluation import _evaluation_region_masks
+from icemesh.nb_mesh_evaluation import _reference_quantities
+from icemesh.nb_mesh_operators import _continuity_residual
+from icemesh.nb_normalization import _normalize
+from icemesh.nb_normalization import _unnormalize
+from icemesh.nb_reference_map import _calculate_nodal_area_weights
+from icemesh.nb_reference_map import _evaluation_map_results
+from icemesh.nb_reference_map import _evaluation_reference_map
+from icemesh.nb_reference_map import _face_to_triangle_matrix
+from icemesh.nb_reference_map import _load_reference_trajectory
+from icemesh.nb_targets import _ice_surface
+from icemesh.nb_targets import _next_input_snapshot
+from icemesh.nb_targets import _next_state_from_prediction
+from icemesh.nb_targets import _predict
+from icemesh.nb_targets import _velocity_target_mode
+from icemesh.nb_testing import _prepare_model_for_inference
+from icemesh.nb_trajectory_files import _load_trajectory_for_model
 
 
-def evaluate_single_step_trajectory(
+def _evaluate_single_step_trajectory(
     trajectory_path, run_name, context, evaluation=None
 ):
     """Evaluate a single step trajectory.
@@ -99,11 +99,11 @@ def evaluate_single_step_trajectory(
     dt = context["dt"]
     stats = context["stats"]
     stats_cpu = context["stats_cpu"]
-    velocity_target = velocity_target_mode(context["args"])
+    velocity_target = _velocity_target_mode(context["args"])
 
     # Test samples with the history length and settings of the
     # checkpoint
-    test_dataset, _ = load_trajectory_for_model(
+    test_dataset, _ = _load_trajectory_for_model(
         trajectory_path, context["past_steps"], context["args"]
     )
 
@@ -113,7 +113,7 @@ def evaluate_single_step_trajectory(
     evaluation = evaluation or {}
 
     # Ground truth at the original regular nodes
-    reference = load_reference_trajectory(
+    reference = _load_reference_trajectory(
         trajectory_path,
         test_dataset,
         context["past_steps"],
@@ -142,9 +142,9 @@ def evaluate_single_step_trajectory(
     # Static mesh of the trajectory and the evaluation map to the
     # original regular nodes
     mesh_pos = test_dataset[0].mesh_pos.detach().cpu()
-    face = face_to_triangle_matrix(test_dataset[0].face)
+    face = _face_to_triangle_matrix(test_dataset[0].face)
 
-    evaluation_map = evaluation_reference_map(
+    evaluation_map = _evaluation_reference_map(
         mesh_pos=mesh_pos, face=face, reference=reference
     )
     vertex_index = evaluation_map["vertex_index"]
@@ -159,22 +159,22 @@ def evaluate_single_step_trajectory(
             "gt_x_next": gt_x_next,
             "trajectory_name": trajectory_path.name,
         },
-        **evaluation_map_results(evaluation_map, reference),
+        **_evaluation_map_results(evaluation_map, reference),
     }
 
     # Ground truth normalized with the statistics of this model
-    y_norm = normalize(gt_y, stats_cpu["mean_y"], stats_cpu["std_y"])
-    x_norm = normalize(gt_x[:, :, :3], stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3])
+    y_norm = _normalize(gt_y, stats_cpu["mean_y"], stats_cpu["std_y"])
+    x_norm = _normalize(gt_x[:, :, :3], stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3])
 
     # Untimed warm-up passes (CUDA kernels, memory allocation)
     with torch.no_grad():
         warmup_data = next(iter(test_loader)).to(device)
 
         for _ in range(5):
-            warmup_y = unnormalize(
-                predict(model, warmup_data, stats), stats["mean_y"], stats["std_y"]
+            warmup_y = _unnormalize(
+                _predict(model, warmup_data, stats), stats["mean_y"], stats["std_y"]
             )
-            _ = next_state_from_prediction(
+            _ = _next_state_from_prediction(
                 warmup_data.x[:, -1, :3], warmup_y[:, :3], dt, velocity_target
             )
 
@@ -204,9 +204,9 @@ def evaluate_single_step_trajectory(
 
             # Prediction, unnormalization and state update are timed
             # together
-            y_hat_norm = predict(model, data, stats)
-            y_hat = unnormalize(y_hat_norm, stats["mean_y"], stats["std_y"])
-            x_hat = next_state_from_prediction(
+            y_hat_norm = _predict(model, data, stats)
+            y_hat = _unnormalize(y_hat_norm, stats["mean_y"], stats["std_y"])
+            x_hat = _next_state_from_prediction(
                 data.x[:, -1, :3], y_hat[:, :3], dt, velocity_target
             )
 
@@ -229,13 +229,13 @@ def evaluate_single_step_trajectory(
     y_hat_norm = torch.stack(predicted_y_normalized, dim=0)
     y_hat = torch.stack(predicted_y, dim=0)
     x_hat = torch.stack(predicted_next_states, dim=0)
-    x_hat_norm = normalize(x_hat, stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3])
+    x_hat_norm = _normalize(x_hat, stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3])
 
     # Predictions at the original regular nodes
-    y_hat_interp = barycentric_interpolate_time_series(
+    y_hat_interp = _barycentric_interpolate_time_series(
         y_hat, vertex_index, barycentric_weights
     )
-    x_hat_interp = barycentric_interpolate_time_series(
+    x_hat_interp = _barycentric_interpolate_time_series(
         x_hat, vertex_index, barycentric_weights
     )
 
@@ -247,12 +247,14 @@ def evaluate_single_step_trajectory(
 
     # Normalization after interpolation (equivalent, because
     # normalization is affine)
-    y_hat_norm_interp = normalize(y_hat_interp, stats_cpu["mean_y"], stats_cpu["std_y"])
-    y_norm_interp = normalize(gt_y_interp, stats_cpu["mean_y"], stats_cpu["std_y"])
-    x_hat_norm_interp = normalize(
+    y_hat_norm_interp = _normalize(
+        y_hat_interp, stats_cpu["mean_y"], stats_cpu["std_y"]
+    )
+    y_norm_interp = _normalize(gt_y_interp, stats_cpu["mean_y"], stats_cpu["std_y"])
+    x_hat_norm_interp = _normalize(
         x_hat_interp, stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3]
     )
-    gt_x_next_norm_interp = normalize(
+    gt_x_next_norm_interp = _normalize(
         gt_x_next_interp, stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3]
     )
 
@@ -263,7 +265,7 @@ def evaluate_single_step_trajectory(
         ae_y_norm_interp,
         rmse_y_norm_area_interp,
         mae_y_norm_area_interp,
-    ) = area_weighted_errors_over_points(
+    ) = _area_weighted_errors_over_points(
         y_hat_norm_interp, y_norm_interp, point_area_weights
     )
     (
@@ -271,11 +273,11 @@ def evaluate_single_step_trajectory(
         ae_x_norm_interp,
         rmse_x_norm_area_interp,
         mae_x_norm_area_interp,
-    ) = area_weighted_errors_over_points(
+    ) = _area_weighted_errors_over_points(
         x_hat_norm_interp, gt_x_next_norm_interp, point_area_weights
     )
     se_x_interp, ae_x_interp, rmse_x_area_interp, mae_x_area_interp = (
-        area_weighted_errors_over_points(
+        _area_weighted_errors_over_points(
             x_hat_interp, gt_x_next_interp, point_area_weights
         )
     )
@@ -284,7 +286,7 @@ def evaluate_single_step_trajectory(
     # regular nodes
     reference_bed = reference["x"][:, :, -1, BED_IDX].double()
     reference_next = gt_x_next_interp.double()
-    region_masks = evaluation_region_masks(
+    region_masks = _evaluation_region_masks(
         reference_next[..., H_IDX],
         reference_bed,
         reference["mesh_pos"],
@@ -292,7 +294,7 @@ def evaluate_single_step_trajectory(
     )
 
     def metrics(prediction_interp):
-        return evaluation_metrics(
+        return _evaluation_metrics(
             prediction_interp,
             reference_next,
             reference_bed,
@@ -302,7 +304,7 @@ def evaluate_single_step_trajectory(
         )
 
     def interpolate(node_values):
-        return barycentric_interpolate_time_series(
+        return _barycentric_interpolate_time_series(
             node_values, vertex_index, barycentric_weights
         )
 
@@ -316,7 +318,7 @@ def evaluate_single_step_trajectory(
         test_dataset[0].x[:, -2, :3] if test_dataset[0].x.shape[1] > 1 else x_now[0]
     )
 
-    results["reference"] = reference_quantities(
+    results["reference"] = _reference_quantities(
         reference_next,
         reference_bed,
         reference["mesh_pos"],
@@ -326,7 +328,7 @@ def evaluate_single_step_trajectory(
     results["interpolation_floor"] = metrics(interpolate(gt_x_next))
     results["persistence"] = metrics(interpolate(x_now))
     results["constant_tendency"] = metrics(
-        interpolate(constant_tendency_states(x_now, x_previous))
+        interpolate(_constant_tendency_states(x_now, x_previous))
     )
 
     model_metrics = metrics(x_hat_interp)
@@ -380,7 +382,7 @@ def evaluate_single_step_trajectory(
     return results, test_time, mean_time_per_step, std_time_per_step
 
 
-def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=None):
+def _evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=None):
     """Evaluate one model autoregressively.
 
     Over a complete test trajectory (see the description above).
@@ -406,13 +408,13 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     device = context["device"]
     dt = context["dt"]
     stats = context["stats"]
-    velocity_target = velocity_target_mode(context["args"])
+    velocity_target = _velocity_target_mode(context["args"])
 
     mean_state_x, std_state_x = stats["mean_x"][:3], stats["std_x"][:3]
 
     # Test samples with the history length and settings of the
     # checkpoint
-    samples, _ = load_trajectory_for_model(
+    samples, _ = _load_trajectory_for_model(
         trajectory_path, context["past_steps"], context["args"]
     )
     samples = list(samples)
@@ -425,7 +427,7 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     evaluation = evaluation or {}
 
     # Ground truth at the original regular nodes
-    reference = load_reference_trajectory(
+    reference = _load_reference_trajectory(
         trajectory_path,
         samples,
         context["past_steps"],
@@ -447,12 +449,12 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
 
     # Static mesh of the trajectory
     edge_index = first_sample.edge_index.detach().cpu()
-    face = face_to_triangle_matrix(first_sample.face)
+    face = _face_to_triangle_matrix(first_sample.face)
     mesh_pos = first_sample.mesh_pos.detach().cpu()
 
     # Evaluation map to the original regular nodes, on the compute
     # device
-    evaluation_map = evaluation_reference_map(
+    evaluation_map = _evaluation_reference_map(
         mesh_pos=mesh_pos, face=face, reference=reference
     )
     vertex_index = evaluation_map["vertex_index"].to(device)
@@ -465,10 +467,10 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     )
 
     def interpolate(node_values):
-        return barycentric_interpolate(node_values, vertex_index, barycentric_weights)
+        return _barycentric_interpolate(node_values, vertex_index, barycentric_weights)
 
     # Area of every model-mesh node, for the mass-balance residual
-    node_area_weights = calculate_nodal_area_weights(mesh_pos=mesh_pos, face=face).to(
+    node_area_weights = _calculate_nodal_area_weights(mesh_pos=mesh_pos, face=face).to(
         device
     )
 
@@ -488,10 +490,10 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
         warmup_data = first_sample.clone().to(device)
 
         for _ in range(5):
-            y_warm = unnormalize(
-                predict(model, warmup_data, stats), stats["mean_y"], stats["std_y"]
+            y_warm = _unnormalize(
+                _predict(model, warmup_data, stats), stats["mean_y"], stats["std_y"]
             )
-            _ = next_state_from_prediction(
+            _ = _next_state_from_prediction(
                 warmup_data.x[:, -1, :3], y_warm[:, :3], dt, velocity_target
             )
 
@@ -521,9 +523,9 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
 
             # Prediction, unnormalization and state update are timed
             # together
-            y_pred_norm = predict(model, rollout_data, stats)
-            y_pred = unnormalize(y_pred_norm, stats["mean_y"], stats["std_y"])
-            x_tp1 = next_state_from_prediction(x_t, y_pred[:, :3], dt, velocity_target)
+            y_pred_norm = _predict(model, rollout_data, stats)
+            y_pred = _unnormalize(y_pred_norm, stats["mean_y"], stats["std_y"])
+            x_tp1 = _next_state_from_prediction(x_t, y_pred[:, :3], dt, velocity_target)
 
             if device.type == "cuda":
                 torch.cuda.synchronize()
@@ -534,20 +536,20 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
 
             # One-step targets and errors on the model mesh
             y_gt = current_sample.y.to(device)
-            y_gt_norm = normalize(y_gt, stats["mean_y"], stats["std_y"])
+            y_gt_norm = _normalize(y_gt, stats["mean_y"], stats["std_y"])
             x_tp1_gt = current_sample.future_states[:, 0, :].to(device)
 
             se_y_norm = (y_pred_norm - y_gt_norm) ** 2
             se_x_norm = (
-                normalize(x_tp1, mean_state_x, std_state_x)
-                - normalize(x_tp1_gt, mean_state_x, std_state_x)
+                _normalize(x_tp1, mean_state_x, std_state_x)
+                - _normalize(x_tp1_gt, mean_state_x, std_state_x)
             ) ** 2
             ae_y = (y_pred - y_gt).abs()
             ae_x = (x_tp1 - x_tp1_gt).abs()
 
             # Input snapshot of the next step
             future_forcing = current_sample.future_forcings[:, 0, :].to(device)
-            next_snapshot = next_input_snapshot(
+            next_snapshot = _next_input_snapshot(
                 rollout_x[:, -1, :], x_tp1, future_forcing, rollout_data
             )
 
@@ -557,8 +559,8 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
             h_pred = x_tp1[:, H_IDX]
             h_gt = x_tp1_gt[:, H_IDX]
 
-            grounding_line = ice_surface(bed, h_pred) - h_pred - bed
-            grounding_line_gt = ice_surface(bed, h_gt) - h_gt - bed
+            grounding_line = _ice_surface(bed, h_pred) - h_pred - bed
+            grounding_line_gt = _ice_surface(bed, h_gt) - h_gt - bed
 
             # Predictions at the original regular nodes; the ground
             # truth exists there exactly
@@ -578,30 +580,30 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
             )
             reference_h = x_tp1_gt_interp[:, H_IDX]
             grounding_line_gt_interp = (
-                ice_surface(reference_bed, reference_h) - reference_h - reference_bed
+                _ice_surface(reference_bed, reference_h) - reference_h - reference_bed
             )
 
             # Normalization after interpolation (equivalent, because
             # normalization is affine)
-            y_pred_norm_interp = normalize(
+            y_pred_norm_interp = _normalize(
                 y_pred_interp, stats["mean_y"], stats["std_y"]
             )
-            y_gt_norm_interp = normalize(y_gt_interp, stats["mean_y"], stats["std_y"])
+            y_gt_norm_interp = _normalize(y_gt_interp, stats["mean_y"], stats["std_y"])
 
             # Pointwise and area-weighted errors: physical and
             # normalized state and target
-            x_errors = calculate_area_weighted_errors(
+            x_errors = _calculate_area_weighted_errors(
                 x_tp1_interp, x_tp1_gt_interp, point_area_weights
             )
-            y_errors = calculate_area_weighted_errors(
+            y_errors = _calculate_area_weighted_errors(
                 y_pred_interp, y_gt_interp, point_area_weights
             )
-            x_norm_errors = calculate_area_weighted_errors(
-                normalize(x_tp1_interp, mean_state_x, std_state_x),
-                normalize(x_tp1_gt_interp, mean_state_x, std_state_x),
+            x_norm_errors = _calculate_area_weighted_errors(
+                _normalize(x_tp1_interp, mean_state_x, std_state_x),
+                _normalize(x_tp1_gt_interp, mean_state_x, std_state_x),
                 point_area_weights,
             )
-            y_norm_errors = calculate_area_weighted_errors(
+            y_norm_errors = _calculate_area_weighted_errors(
                 y_pred_norm_interp, y_gt_norm_interp, point_area_weights
             )
 
@@ -610,10 +612,10 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
             # both with the stored basal melt of the step
             x_t_gt = current_sample.x[:, -1, :3].to(device)
             true_data = current_sample.clone().to(device)
-            residual = continuity_residual(
+            residual = _continuity_residual(
                 rollout_data, (x_tp1[:, H_IDX] - x_t[:, H_IDX]) / dt, next_state=x_tp1
             )
-            residual_gt = continuity_residual(
+            residual_gt = _continuity_residual(
                 true_data,
                 (x_tp1_gt[:, H_IDX] - x_t_gt[:, H_IDX]) / dt,
                 next_state=x_tp1_gt,
@@ -661,10 +663,10 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
             keep("mae_y_area_interp", y_errors["mae"])
 
             # Area-weighted RMS of the mass-balance residual [m/yr]
-            keep("mass_residual_rms", area_weighted_rms(residual, node_area_weights))
+            keep("mass_residual_rms", _area_weighted_rms(residual, node_area_weights))
             keep(
                 "mass_residual_rms_gt",
-                area_weighted_rms(residual_gt, node_area_weights),
+                _area_weighted_rms(residual_gt, node_area_weights),
             )
 
             records["physical_time"].append(
@@ -681,7 +683,7 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
         "y_init": y_init,
         # Step-wise quantities stacked to [steps, ...]
         **{name: torch.stack(values, dim=0) for name, values in records.items()},
-        **evaluation_map_results(evaluation_map, reference),
+        **_evaluation_map_results(evaluation_map, reference),
         "edge_index": edge_index,
         "face": face,
         "mesh_pos": mesh_pos,
@@ -702,7 +704,7 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     reference_bed = reference["x"][:steps, :, -1, BED_IDX].double()
     reference_next = results["x_t_next_gt_interp"].double()
     point_area_weights_cpu = evaluation_map["point_area_weights"]
-    region_masks = evaluation_region_masks(
+    region_masks = _evaluation_region_masks(
         reference_next[..., H_IDX],
         reference_bed,
         reference["mesh_pos"],
@@ -710,7 +712,7 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     )
 
     def metrics(prediction_interp):
-        return evaluation_metrics(
+        return _evaluation_metrics(
             prediction_interp,
             reference_next,
             reference_bed,
@@ -720,7 +722,7 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
         )
 
     def interpolate_series(node_values):
-        return barycentric_interpolate_time_series(
+        return _barycentric_interpolate_time_series(
             node_values,
             evaluation_map["vertex_index"],
             evaluation_map["barycentric_weights"],
@@ -747,7 +749,7 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     else:
         x_before = 2.0 * x_start - first_sample.future_states[:, 0, :].detach().cpu()
 
-    results["reference"] = reference_quantities(
+    results["reference"] = _reference_quantities(
         reference_next,
         reference_bed,
         reference["mesh_pos"],
@@ -756,13 +758,13 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     )
     results["interpolation_floor"] = metrics(interpolate_series(results["x_t_next_gt"]))
     results["constant_tendency"] = metrics(
-        interpolate_series(constant_tendency_states(x_start, x_before, steps))
+        interpolate_series(_constant_tendency_states(x_start, x_before, steps))
     )
 
     return results, total_runtime, mean_runtime_per_step, std_runtime_per_step
 
 
-def evaluate_models(
+def _evaluate_models(
     models_to_test,
     evaluate_trajectory,
     output_dir,
@@ -803,7 +805,7 @@ def evaluate_models(
     for run_name, checkpoint_file in models_to_test.items():
         print(f"\nPreparing {result_type} model: {run_name}")
 
-        context = prepare_model_for_inference(
+        context = _prepare_model_for_inference(
             run_name, checkpoint_file, test_filepaths, args, model_dir
         )
 
@@ -833,10 +835,10 @@ def evaluate_models(
             model_identifier = context["model_path"].stem.replace("_schplateau", "")
             trajectory_identifier = Path(trajectory_path).stem.replace("__T100", "")
 
-            save_path = output_dir / make_result_filename(
+            save_path = output_dir / _make_result_filename(
                 model_identifier, trajectory_identifier, suffix
             )
-            save_results_to_netcdf(
+            _save_results_to_netcdf(
                 results=results, output_path=save_path, result_type=result_type
             )
 
@@ -988,17 +990,17 @@ def run_evaluation(args, result_type, test_filepaths):
     """
     match result_type:
         case "single_step":
-            evaluate_trajectory = evaluate_single_step_trajectory
+            evaluate_trajectory = _evaluate_single_step_trajectory
             models_to_test = SINGLE_STEP_MODELS
         case "rollout":
-            evaluate_trajectory = evaluate_rollout_trajectory
+            evaluate_trajectory = _evaluate_rollout_trajectory
             models_to_test = ROLLOUT_MODELS
         case _:
             raise ValueError(
                 f"Unknown result_type {result_type} (expected: single_step, rollout)"
             )
 
-    evaluate_models(
+    _evaluate_models(
         models_to_test=models_to_test,
         evaluate_trajectory=evaluate_trajectory,
         output_dir=TESTING_RESULTS_DIR / "predictions" / result_type,

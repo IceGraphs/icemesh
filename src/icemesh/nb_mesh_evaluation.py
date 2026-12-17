@@ -7,10 +7,10 @@ from icemesh.nb_constants import H_IDX
 from icemesh.nb_constants import RHO_ICE
 from icemesh.nb_constants import RHO_OCEAN
 from icemesh.nb_constants import SEA_LEVEL
-from icemesh.nb_targets import height_above_flotation
+from icemesh.nb_targets import _height_above_flotation
 
 
-def barycentric_interpolate(node_values, vertex_index, barycentric_weights):
+def _barycentric_interpolate(node_values, vertex_index, barycentric_weights):
     """Interpolate node values [N] or [N, F].
 
     To evaluation points with barycentric weights.
@@ -52,7 +52,9 @@ def barycentric_interpolate(node_values, vertex_index, barycentric_weights):
     return interpolated_values.squeeze(-1) if squeeze_output else interpolated_values
 
 
-def barycentric_interpolate_time_series(node_values, vertex_index, barycentric_weights):
+def _barycentric_interpolate_time_series(
+    node_values, vertex_index, barycentric_weights
+):
     """Interpolate a node time series [T, N, F].
 
     To evaluation points, on the CPU.
@@ -85,7 +87,7 @@ def barycentric_interpolate_time_series(node_values, vertex_index, barycentric_w
     return (vertex_values * weights).sum(dim=2)
 
 
-def area_weighted_mean(values, point_area_weights):
+def _area_weighted_mean(values, point_area_weights):
     """Compute the area-weighted mean.
 
     Over the first dimension (evaluation points) of `values`, with
@@ -107,7 +109,7 @@ def area_weighted_mean(values, point_area_weights):
     return (values * weights).sum(dim=0)
 
 
-def calculate_area_weighted_errors(prediction, target, point_area_weights):
+def _calculate_area_weighted_errors(prediction, target, point_area_weights):
     """Compute pointwise and area-weighted errors.
 
     Of one time step [P, F].
@@ -127,12 +129,12 @@ def calculate_area_weighted_errors(prediction, target, point_area_weights):
     return {
         "squared_error": squared_error,
         "absolute_error": absolute_error,
-        "rmse": torch.sqrt(area_weighted_mean(squared_error, point_area_weights)),
-        "mae": area_weighted_mean(absolute_error, point_area_weights),
+        "rmse": torch.sqrt(_area_weighted_mean(squared_error, point_area_weights)),
+        "mae": _area_weighted_mean(absolute_error, point_area_weights),
     }
 
 
-def area_weighted_errors_over_points(prediction, target, point_area_weights):
+def _area_weighted_errors_over_points(prediction, target, point_area_weights):
     """Compute pointwise and area-weighted errors.
 
     Of a time series [T, P, F].
@@ -183,7 +185,7 @@ def area_weighted_errors_over_points(prediction, target, point_area_weights):
 EVALUATION_REGIONS = ("grounded", "grounding_line", "floating")
 
 
-def thickness_above_flotation(bed, h):
+def _thickness_above_flotation(bed, h):
     """Compute the ice thickness above flotation.
 
     This is max(h - max(sea level - b, 0) rho_ocean / rho_ice, 0): the
@@ -196,7 +198,7 @@ def thickness_above_flotation(bed, h):
     )
 
 
-def centreline_grounding_line(h, bed, points, tolerance=1.0):
+def _centreline_grounding_line(h, bed, points, tolerance=1.0):
     """Return the grounding-line position along the centreline.
 
     For every time step.
@@ -224,7 +226,7 @@ def centreline_grounding_line(h, bed, points, tolerance=1.0):
     line_index = line_index[torch.argsort(points[line_index, 0])]
     x_line = points[line_index, 0]
 
-    haf = height_above_flotation(
+    haf = _height_above_flotation(
         bed[:, line_index].double(), h[:, line_index].double()
     )  # [T, L]
     positions = torch.full((haf.shape[0],), float("nan"), dtype=torch.float64)
@@ -240,7 +242,7 @@ def centreline_grounding_line(h, bed, points, tolerance=1.0):
     return positions
 
 
-def integrated_ice_quantities(h, bed, points, point_area_weights):
+def _integrated_ice_quantities(h, bed, points, point_area_weights):
     """Compute the integrated quantities of every time step.
 
     At the reference nodes.
@@ -267,18 +269,18 @@ def integrated_ice_quantities(h, bed, points, point_area_weights):
     bed = bed.detach().cpu().double()
     weights = point_area_weights.detach().cpu().double()
 
-    grounded = height_above_flotation(bed, h) > 0
+    grounded = _height_above_flotation(bed, h) > 0
 
     return {
-        "volume_above_flotation": (thickness_above_flotation(bed, h) * weights).sum(
+        "volume_above_flotation": (_thickness_above_flotation(bed, h) * weights).sum(
             dim=-1
         ),
         "grounded_area": (grounded.double() * weights).sum(dim=-1),
-        "grounding_line_x": centreline_grounding_line(h, bed, points),
+        "grounding_line_x": _centreline_grounding_line(h, bed, points),
     }
 
 
-def evaluation_region_masks(h, bed, points, band):
+def _evaluation_region_masks(h, bed, points, band):
     """Assign every reference node to one region per time step.
 
     From the true state.
@@ -302,7 +304,7 @@ def evaluation_region_masks(h, bed, points, band):
     """
     points_numpy = points.detach().cpu().double().numpy()
     grounded = (
-        height_above_flotation(bed.detach().cpu().double(), h.detach().cpu().double())
+        _height_above_flotation(bed.detach().cpu().double(), h.detach().cpu().double())
         > 0
     ).numpy()
     masks = np.zeros(
@@ -327,7 +329,7 @@ def evaluation_region_masks(h, bed, points, band):
     return torch.from_numpy(masks)
 
 
-def area_weighted_region_errors(prediction, target, point_area_weights, region_masks):
+def _area_weighted_region_errors(prediction, target, point_area_weights, region_masks):
     """Compute the area-weighted RMSE and MAE.
 
     Per time step, region and channel.
@@ -360,7 +362,7 @@ def area_weighted_region_errors(prediction, target, point_area_weights, region_m
     return rmse, mae
 
 
-def evaluation_metrics(
+def _evaluation_metrics(
     prediction, target, bed, points, point_area_weights, region_masks
 ):
     """Compute the comparison metrics.
@@ -391,10 +393,10 @@ def evaluation_metrics(
     prediction = prediction.detach().cpu().double()
     target = target.detach().cpu().double()
 
-    _, _, rmse, mae = area_weighted_errors_over_points(
+    _, _, rmse, mae = _area_weighted_errors_over_points(
         prediction, target, point_area_weights
     )
-    rmse_region, mae_region = area_weighted_region_errors(
+    rmse_region, mae_region = _area_weighted_region_errors(
         prediction, target, point_area_weights, region_masks
     )
 
@@ -403,13 +405,13 @@ def evaluation_metrics(
         "mae_x_area_interp": mae,
         "rmse_x_region": rmse_region,
         "mae_x_region": mae_region,
-        **integrated_ice_quantities(
+        **_integrated_ice_quantities(
             prediction[..., H_IDX], bed, points, point_area_weights
         ),
     }
 
 
-def reference_quantities(target, bed, points, point_area_weights, region_masks):
+def _reference_quantities(target, bed, points, point_area_weights, region_masks):
     """Give the reference quantities.
 
     Return the true integrated quantities and the area of every region
@@ -425,13 +427,13 @@ def reference_quantities(target, bed, points, point_area_weights, region_masks):
     weights = point_area_weights.detach().cpu().double()
 
     return {
-        **integrated_ice_quantities(target[..., H_IDX], bed, points, weights),
+        **_integrated_ice_quantities(target[..., H_IDX], bed, points, weights),
         "region_area": (region_masks.double() * weights).sum(dim=-1),
         "region_names": list(EVALUATION_REGIONS),
     }
 
 
-def constant_tendency_states(current, previous, steps=None):
+def _constant_tendency_states(current, previous, steps=None):
     """Return the constant-tendency baseline.
 
     This is the last observed change current - previous is continued.
@@ -464,7 +466,7 @@ def constant_tendency_states(current, previous, steps=None):
     return states
 
 
-def area_weighted_rms(values, node_area_weights):
+def _area_weighted_rms(values, node_area_weights):
     """Return the area-weighted root mean square of node values [N].
 
     Used by: evaluate_rollout_trajectory.

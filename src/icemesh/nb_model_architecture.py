@@ -39,13 +39,13 @@ from torch.nn import Linear
 from torch.nn import ReLU
 from torch.nn import Sequential
 from torch_geometric.nn import MessagePassing
-from icemesh.nb_node_encoding import node_encoding_blocks
-from icemesh.nb_node_encoding import node_input_dim
-from icemesh.nb_normalization import normalize
-from icemesh.nb_normalization import normalize_node_features
+from icemesh.nb_node_encoding import _node_encoding_blocks
+from icemesh.nb_node_encoding import _node_input_dim
+from icemesh.nb_normalization import _normalize
+from icemesh.nb_normalization import _normalize_node_features
 
 
-def build_mlp(in_dim, hidden_dim, out_dim, num_layers, use_layernorm=True):
+def _build_mlp(in_dim, hidden_dim, out_dim, num_layers, use_layernorm=True):
     """Build a multilayer perceptron.
 
         Linear(in_dim -> hidden_dim) + ReLU (num_layers - 2) x
@@ -101,7 +101,7 @@ class ProcessorLayer(MessagePassing):
         super().__init__(**kwargs)
 
         # Edge MLP: [x_i, x_j, e_ij] -> e_ij
-        self.edge_mlp = build_mlp(
+        self.edge_mlp = _build_mlp(
             in_dim=3 * in_channels,
             hidden_dim=out_channels,
             out_dim=out_channels,
@@ -110,7 +110,7 @@ class ProcessorLayer(MessagePassing):
         )
 
         # Node MLP: [x_i, sum_j e_ij] -> x_i
-        self.node_mlp = build_mlp(
+        self.node_mlp = _build_mlp(
             in_dim=2 * in_channels,
             hidden_dim=out_channels,
             out_dim=out_channels,
@@ -204,18 +204,18 @@ class MeshGraphNet(torch.nn.Module):
 
         # Categorical encodings: used blocks are passed through
         # unnormalized, unused blocks are dropped from the model input
-        self.encoding_blocks = node_encoding_blocks(args)
+        self.encoding_blocks = _node_encoding_blocks(args)
 
         # Temporal bundling: past_steps + 1 frames are flattened into
         # the features
-        input_dim_node = node_input_dim(input_dim_node, args) * (args.past_steps + 1)
+        input_dim_node = _node_input_dim(input_dim_node, args) * (args.past_steps + 1)
 
         self.encoder_depth = getattr(args, "encoder_depth", 3)
         self.decoder_depth = getattr(args, "decoder_depth", 3)
         self.processor_depth = getattr(args, "processor_depth", 3)
 
         # Encoders: inputs -> latent features
-        self.node_encoder = build_mlp(
+        self.node_encoder = _build_mlp(
             in_dim=input_dim_node,
             hidden_dim=hidden_dim,
             out_dim=hidden_dim,
@@ -223,7 +223,7 @@ class MeshGraphNet(torch.nn.Module):
             use_layernorm=True,
         )
 
-        self.edge_encoder = build_mlp(
+        self.edge_encoder = _build_mlp(
             in_dim=input_dim_edge,
             hidden_dim=hidden_dim,
             out_dim=hidden_dim,
@@ -242,7 +242,7 @@ class MeshGraphNet(torch.nn.Module):
 
         # Decoder: latent features -> outputs (no LayerNorm on the
         # outputs)
-        self.decoder = build_mlp(
+        self.decoder = _build_mlp(
             in_dim=hidden_dim,
             hidden_dim=hidden_dim,
             out_dim=output_dim,
@@ -265,7 +265,7 @@ class MeshGraphNet(torch.nn.Module):
         )  # x: [N, T, F]
 
         # Normalize the continuous node features (broadcast over T)
-        x = normalize_node_features(x, mean_vec_x, std_vec_x, self.encoding_blocks)
+        x = _normalize_node_features(x, mean_vec_x, std_vec_x, self.encoding_blocks)
 
         # Flatten the time dimension into the features: [N, T*F]
         x = x.reshape(x.shape[0], -1)
@@ -276,7 +276,7 @@ class MeshGraphNet(torch.nn.Module):
                 f"multiple of mean_vec_edge dim ({mean_vec_edge.shape[0]})"
             )
 
-        edge_attr = normalize(edge_attr, mean_vec_edge, std_vec_edge)
+        edge_attr = _normalize(edge_attr, mean_vec_edge, std_vec_edge)
 
         # Encode, process, decode
         x = self.node_encoder(x)
@@ -320,7 +320,7 @@ class CNN(nn.Module):
         # Channels after combining time and node features (unused
         # encodings excluded)
         self.node_input_channels = (
-            node_input_dim(input_dim_node, args) * self.num_input_steps
+            _node_input_dim(input_dim_node, args) * self.num_input_steps
         )
 
         # One additional channel holds the binary domain mask
@@ -332,7 +332,7 @@ class CNN(nn.Module):
         dropout = getattr(args, "dropout", 0.0)
         use_batchnorm = getattr(args, "use_batchnorm", False)
 
-        self.encoding_blocks = node_encoding_blocks(args)
+        self.encoding_blocks = _node_encoding_blocks(args)
 
         # Allowed relative error when mapping coordinates to grid cells
         self.grid_tolerance = getattr(args, "grid_tolerance", 1e-4)
@@ -524,7 +524,7 @@ class CNN(nn.Module):
 
         # Normalize the continuous features; encodings are kept or
         # dropped
-        x = normalize_node_features(x, mean_vec_x, std_vec_x, self.encoding_blocks)
+        x = _normalize_node_features(x, mean_vec_x, std_vec_x, self.encoding_blocks)
 
         # Combine the time and feature dimensions into channels
         x = x.reshape(x.size(0), -1)
@@ -564,7 +564,7 @@ class CNN(nn.Module):
         return out.index_select(dim=0, index=dense_indices)
 
 
-def choose_model(
+def _choose_model(
     num_node_features, num_edge_features, num_output_features, args, device
 ):
     """Build the architecture.

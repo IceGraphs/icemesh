@@ -6,10 +6,10 @@ import netCDF4
 import numpy as np
 import torch
 from scipy.spatial import cKDTree
-from icemesh.nb_trajectory_files import load_trajectory_for_model
+from icemesh.nb_trajectory_files import _load_trajectory_for_model
 
 
-def face_to_triangle_matrix(face):
+def _face_to_triangle_matrix(face):
     """Return triangle connectivity.
 
     As a CPU long tensor [num_triangles, 3].
@@ -39,7 +39,7 @@ def face_to_triangle_matrix(face):
     )
 
 
-def evaluation_triangle_areas(mesh_pos, face):
+def _evaluation_triangle_areas(mesh_pos, face):
     """Compute the area of every triangle.
 
     Returned in float64 on the CPU for the evaluation weights.
@@ -53,7 +53,7 @@ def evaluation_triangle_areas(mesh_pos, face):
     Used by: calculate_nodal_area_weights.
     """
     mesh_pos = mesh_pos.detach().cpu().to(torch.float64)
-    triangle_face = face_to_triangle_matrix(face)
+    triangle_face = _face_to_triangle_matrix(face)
 
     p0 = mesh_pos[triangle_face[:, 0]]
     p1 = mesh_pos[triangle_face[:, 1]]
@@ -68,7 +68,7 @@ def evaluation_triangle_areas(mesh_pos, face):
     return triangle_face, 0.5 * twice_area
 
 
-def calculate_nodal_area_weights(mesh_pos, face):
+def _calculate_nodal_area_weights(mesh_pos, face):
     """Compute the area represented by every node.
 
     Each triangle contributes one third of its area to each of its three
@@ -81,7 +81,7 @@ def calculate_nodal_area_weights(mesh_pos, face):
     create_identity_reference_map, evaluate_rollout_trajectory.
     """
     mesh_pos = mesh_pos.detach().cpu().to(torch.float64)
-    triangle_face, triangle_areas = evaluation_triangle_areas(
+    triangle_face, triangle_areas = _evaluation_triangle_areas(
         mesh_pos=mesh_pos, face=face
     )
 
@@ -94,7 +94,7 @@ def calculate_nodal_area_weights(mesh_pos, face):
     return node_area_weights
 
 
-def create_reference_node_barycentric_map(
+def _create_reference_node_barycentric_map(
     model_mesh_pos, model_face, reference_mesh_pos, reference_face
 ):
     """Create a barycentric map.
@@ -117,7 +117,7 @@ def create_reference_node_barycentric_map(
     """
     model_mesh_pos = model_mesh_pos.detach().cpu().to(torch.float64)
     reference_mesh_pos = reference_mesh_pos.detach().cpu().to(torch.float64)
-    model_face = face_to_triangle_matrix(model_face)
+    model_face = _face_to_triangle_matrix(model_face)
 
     # Triangle of the model mesh that contains every reference node (-1:
     # outside)
@@ -183,7 +183,7 @@ def create_reference_node_barycentric_map(
         )
 
     # Area represented by every original regular node
-    point_area_weights = calculate_nodal_area_weights(
+    point_area_weights = _calculate_nodal_area_weights(
         mesh_pos=reference_mesh_pos, face=reference_face
     )
 
@@ -200,7 +200,7 @@ def create_reference_node_barycentric_map(
     }
 
 
-def create_identity_reference_map(mesh_pos, face):
+def _create_identity_reference_map(mesh_pos, face):
     """Return the identity evaluation map.
 
     Return the identity evaluation map for a model mesh that already is
@@ -220,7 +220,7 @@ def create_identity_reference_map(mesh_pos, face):
     barycentric_weights = torch.zeros((number_of_nodes, 3), dtype=torch.float64)
     barycentric_weights[:, 0] = 1.0
 
-    point_area_weights = calculate_nodal_area_weights(mesh_pos=mesh_pos, face=face)
+    point_area_weights = _calculate_nodal_area_weights(mesh_pos=mesh_pos, face=face)
 
     return {
         "points": mesh_pos,
@@ -235,7 +235,7 @@ def create_identity_reference_map(mesh_pos, face):
     }
 
 
-def load_reference_trajectory(
+def _load_reference_trajectory(
     trajectory_path, samples, past_steps, model_args, reference_dir=None
 ):
     """Return the trajectory that serves as the evaluation reference.
@@ -288,7 +288,7 @@ def load_reference_trajectory(
                 "(attribute reference_trajectory, EVALUATION['reference_dir'])"
             )
 
-        reference_samples, _ = load_trajectory_for_model(
+        reference_samples, _ = _load_trajectory_for_model(
             reference_path, past_steps, model_args
         )
         is_remeshed = True
@@ -306,7 +306,7 @@ def load_reference_trajectory(
         "is_remeshed": is_remeshed,
         "reference_path": str(reference_path),
         "mesh_pos": reference_samples[0].mesh_pos.detach().cpu().to(torch.float64),
-        "face": face_to_triangle_matrix(reference_samples[0].face),
+        "face": _face_to_triangle_matrix(reference_samples[0].face),
         "x": torch.stack([sample.x.detach().cpu() for sample in reference_samples]),
         "y": torch.stack([sample.y.detach().cpu() for sample in reference_samples]),
         "future_states": torch.stack(
@@ -315,7 +315,7 @@ def load_reference_trajectory(
     }
 
 
-def evaluation_reference_map(mesh_pos, face, reference):
+def _evaluation_reference_map(mesh_pos, face, reference):
     """Map the model mesh to the original regular nodes.
 
     This includes barycentric interpolation for a remeshed trajectory,
@@ -325,17 +325,17 @@ def evaluation_reference_map(mesh_pos, face, reference):
     evaluate_rollout_trajectory.
     """
     if reference["is_remeshed"]:
-        return create_reference_node_barycentric_map(
+        return _create_reference_node_barycentric_map(
             model_mesh_pos=mesh_pos,
             model_face=face,
             reference_mesh_pos=reference["mesh_pos"],
             reference_face=reference["face"],
         )
 
-    return create_identity_reference_map(mesh_pos=mesh_pos, face=face)
+    return _create_identity_reference_map(mesh_pos=mesh_pos, face=face)
 
 
-def evaluation_map_results(evaluation_map, reference):
+def _evaluation_map_results(evaluation_map, reference):
     """Return the results that describe the evaluation points.
 
     This includes the evaluation map (interp_* keys), the original
@@ -356,7 +356,7 @@ def evaluation_map_results(evaluation_map, reference):
         "interp_sampling_method": evaluation_map["sampling_method"],
         "interp_outside_mask": evaluation_map["outside_mask"],
         "reference_mesh_pos": reference["mesh_pos"],
-        "reference_face": face_to_triangle_matrix(reference["face"]),
+        "reference_face": _face_to_triangle_matrix(reference["face"]),
         "test_mesh_type": "irregular" if reference["is_remeshed"] else "regular",
         "reference_trajectory": Path(reference["reference_path"]).name,
     }
