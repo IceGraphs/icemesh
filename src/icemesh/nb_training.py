@@ -726,7 +726,7 @@ def run_training(args, device, train_dataset, val_dataset, test_dataset, stats_l
     Trains the configured model (section 3.11) in training mode and prints a summary per epoch. The best checkpoint is written to `MODEL_DIR/<model_name>.pt` with its metadata file, and the loss histories to `TRAINING_RESULTS_DIR/training_results/<model_name>_training_results.npz`. In test mode this cell does nothing.
     """
     if RUN_MODE == "train":
-        val_losses, train_losses, best_model, best_val_loss, val_loader = train(
+        _, train_losses, _, best_val_loss, _ = train(
             train_dataset=train_dataset,
             validation_dataset=val_dataset,
             device=device,
