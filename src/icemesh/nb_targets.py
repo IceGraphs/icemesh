@@ -1,25 +1,51 @@
 r"""### 3.6 Prediction targets, state updates and rollout.
 
-**Prediction target** (`args.velocity_target`). The target `y` always has three channels; channel 2 is always `dh/dt`.
+**Prediction target** (`args.velocity_target`). The target `y` always
+has three channels; channel 2 is always `dh/dt`.
 
 | `velocity_target` | `y` | Next state |
 |---|---|---|
-| `"tendency"` (default) | `[du/dt, dv/dt, dh/dt]` | `x(t) + dt · y` (forward Euler) |
-| `"state"` | `[u(t+1), v(t+1), dh/dt]` | velocities taken from `y`, `h(t) + dt · dh/dt` |
+| `"tendency"` (default) | `[du/dt, dv/dt, dh/dt]` | `x(t) + dt · y` 
+(forward Euler) |
+| `"state"` | `[u(t+1), v(t+1), dh/dt]` | velocities taken from `y`, 
+`h(t) + dt · dh/dt` |
 
-With `"state"` the velocity is treated as a diagnostic of the geometry, as in Kori-ULB, while the thickness is still integrated in time.
+With `"state"` the velocity is treated as a diagnostic of the geometry,
+as in Kori-ULB, while the thickness is still integrated in time.
 
-**Next input snapshot.** After a predicted step, the input of the next step is built from the last snapshot (`next_input_snapshot`):
+**Next input snapshot.** After a predicted step, the input of the next
+step is built from the last snapshot (`next_input_snapshot`):
 
 1. `u`, `v` and `h` are replaced by the predicted next state.
-2. The prescribed SMB and melt forcing of the next step are inserted from `future_forcings`.
-3. The surface elevation and the height above flotation are recomputed from the predicted thickness (Kori-ULB): $s = \max\left(b + h,\ z_{sl} + h\,(1 - \rho_i/\rho_w)\right)$ and $\mathrm{HAF} = b - z_{sl} + h\,\rho_i/\rho_w$.
+2. The prescribed SMB and melt forcing of the next step are inserted
+   from `future_forcings`.
+3. The surface elevation and the height above flotation are recomputed
+   from the predicted thickness (Kori-ULB): $s = \max\left(b + h,\
+   z_{sl} + h\,(1 - \rho_i/\rho_w)\right)$ and $\mathrm{HAF} = b -
+   z_{sl} + h\,\rho_i/\rho_w$.
 4. The melt input is recomputed (section 3.4).
 5. Bedrock and the categorical encodings stay unchanged.
 
-**Training noise** (`add_training_noise`, MeshGraphNet training noise after Pfaff et al., 2021). During a rollout the model receives its own predictions, which contain small errors. During training only, Gaussian noise is added to the current `u`, `v` and `h`, and the target is corrected by `-noise / dt`, so that the model learns to steer back to the true next state. The noise is scaled per channel to a typical one-step change (`sigma_noise · std(y) · dt`) instead of the spread of the state itself: the thickness changes by about 0.02 m per year, while its spread is hundreds of metres. With `velocity_target = "state"` the velocity noise is scaled by the typical one-step change of `u` and `v` (`velocity_step_std`), and the velocity targets are not corrected because `u(t+1)` and `v(t+1)` do not depend on the input noise. Surface elevation, HAF and the melt input follow the noisy thickness.
+**Training noise** (`add_training_noise`, MeshGraphNet training noise
+after Pfaff et al., 2021). During a rollout the model receives its own
+predictions, which contain small errors. During training only, Gaussian
+noise is added to the current `u`, `v` and `h`, and the target is
+corrected by `-noise / dt`, so that the model learns to steer back to
+the true next state. The noise is scaled per channel to a typical
+one-step change (`sigma_noise · std(y) · dt`) instead of the spread of
+the state itself: the thickness changes by about 0.02 m per year, while
+its spread is hundreds of metres. With `velocity_target = "state"` the
+velocity noise is scaled by the typical one-step change of `u` and `v`
+(`velocity_step_std`), and the velocity targets are not corrected
+because `u(t+1)` and `v(t+1)` do not depend on the input noise. Surface
+elevation, HAF and the melt input follow the noisy thickness.
 
-**Rollout errors** (`rollout_squared_errors`). The model is applied autoregressively for several steps. The state error at every step is divided by the size of one target unit (`state_error_scale`, for tendencies `std(y) · dt`), so the rollout loss has the same units as the data loss: at the first step it equals the data loss, at later steps it measures the accumulated error in typical one-step changes.
+**Rollout errors** (`rollout_squared_errors`). The model is applied
+autoregressively for several steps. The state error at every step is
+divided by the size of one target unit (`state_error_scale`, for
+tendencies `std(y) · dt`), so the rollout loss has the same units as the
+data loss: at the first step it equals the data loss, at later steps it
+measures the accumulated error in typical one-step changes.
 """
 
 import copy
@@ -67,8 +93,8 @@ def velocity_target_mode(args):
 def next_state_from_prediction(current_state, prediction_y, dt, mode):
     """Compute the next state from the current state and the prediction.
 
-    Compute the next [u, v, h] from the current state and the predicted y,
-    both in physical units (see the table above).
+    Compute the next [u, v, h] from the current state and the predicted
+    y, both in physical units (see the table above).
 
     Used by: loss_terms, rollout_squared_errors,
     evaluate_single_step_trajectory, evaluate_rollout_trajectory.
@@ -88,10 +114,11 @@ def next_state_from_prediction(current_state, prediction_y, dt, mode):
 def state_error_scale(std_vec_y, dt, mode):
     """Return the scale of state errors.
 
-    Return the scale of state errors in the rollout loss, the size of one
-    target unit per channel:
+    Return the scale of state errors in the rollout loss, the size of
+    one target unit per channel:
     - tendency: std(y) * dt (a typical one-step change) for u, v and h;
-    - state: std(u), std(v) for the velocities and std(dh/dt) * dt for h.
+    - state: std(u), std(v) for the velocities and std(dh/dt) * dt for
+      h.
 
     Used by: rollout_squared_errors.
     """
@@ -104,11 +131,11 @@ def state_error_scale(std_vec_y, dt, mode):
 def velocity_step_std(dataset, dt, max_samples=200):
     """Estimate the typical one-step change.
 
-    Estimate the typical one-step change of u and v ([2], physical units per
-    step) from up to `max_samples` evenly spaced samples. Used as the noise
-    scale of u and v when y holds u and v themselves (velocity_target
-    "state"), because std(y) is then the spread of the velocity, not of its
-    change.
+    Estimate the typical one-step change of u and v ([2], physical units
+    per step) from up to `max_samples` evenly spaced samples. Used as
+    the noise scale of u and v when y holds u and v themselves
+    (velocity_target "state"), because std(y) is then the spread of the
+    velocity, not of its change.
 
     Used by: train.
     """
@@ -126,9 +153,9 @@ def velocity_step_std(dataset, dt, max_samples=200):
 def ice_surface(bed, h):
     """Compute the surface elevation.
 
-    Compute the surface elevation from bedrock and thickness as in Kori-ULB:
-    the maximum of the grounded surface b + h and the floating surface
-    sea level + h (1 - rho_ice / rho_ocean).
+    Compute the surface elevation from bedrock and thickness as in
+    Kori-ULB: the maximum of the grounded surface b + h and the floating
+    surface sea level + h (1 - rho_ice / rho_ocean).
 
     Used by: add_training_noise, next_input_snapshot,
     evaluate_rollout_trajectory.
@@ -160,8 +187,10 @@ def next_input_snapshot(last_snapshot, next_state, forcing, data):
     Args:
         last_snapshot: Node features of the current time step [N, F].
         next_state: Predicted [u, v, h] at the next time step [N, 3].
-        forcing: Prescribed [SMB, scaled melt forcing] of the next step [N, 2].
-        data: Sample with the melt-input attributes (see update_melt_input).
+        forcing: Prescribed [SMB, scaled melt forcing] of the next step
+            [N, 2].
+        data: Sample with the melt-input attributes (see
+            update_melt_input).
 
     Returns:
         New snapshot [N, F]; `last_snapshot` is not modified.
@@ -186,7 +215,8 @@ def next_input_snapshot(last_snapshot, next_state, forcing, data):
     snapshot[:, SURFACE_IDX] = ice_surface(bed, h)
     snapshot[:, HAF_IDX] = height_above_flotation(bed, h)
 
-    # Melt input from the melt forcing and, for melt_input "field", the geometry
+    # Melt input from the melt forcing and, for melt_input "field", the
+    # geometry
     update_melt_input(snapshot, data, forcing[:, 1])
 
     return snapshot
@@ -201,8 +231,10 @@ def add_training_noise(batch, sigma_noise, noise_scale, dt, velocity_target):
 
     Args:
         batch: Training batch on the compute device.
-        sigma_noise: Noise standard deviation as a fraction of `noise_scale`.
-        noise_scale: [3] typical one-step change of u, v and h in physical units.
+        sigma_noise: Noise standard deviation as a fraction of
+            `noise_scale`.
+        noise_scale: [3] typical one-step change of u, v and h in
+            physical units.
         dt: Time step.
         velocity_target: "tendency" or "state".
 
@@ -226,14 +258,15 @@ def add_training_noise(batch, sigma_noise, noise_scale, dt, velocity_target):
     noisy_x[:, -1, SURFACE_IDX] = ice_surface(noisy_bed, noisy_h)
     noisy_x[:, -1, HAF_IDX] = height_above_flotation(noisy_bed, noisy_h)
 
-    # The computed melt field (melt_input "field") depends on the geometry
+    # The computed melt field (melt_input "field") depends on the
+    # geometry
     if getattr(batch, "melt_parameter", None) is not None:
         update_melt_input(noisy_x[:, -1, :], batch, batch.melt_parameter)
 
     batch.x = noisy_x
 
-    # Target that steers back to the true next state:
-    # y = (x_true(t+1) - x_noisy(t)) / dt = y_true - noise / dt
+    # Target that steers back to the true next state: y = (x_true(t+1) -
+    # x_noisy(t)) / dt = y_true - noise / dt
     if velocity_target == "state":
         # u(t+1) and v(t+1) do not depend on the input noise
         batch.y[:, 2] = batch.y[:, 2] - noise[:, 2] / dt
@@ -249,9 +282,9 @@ def predict(model, data, stats, use_amp=False):
     Run the model on one sample or batch and return the normalized
     prediction in float32.
 
-    With `use_amp`, the forward pass runs under bf16 autocast on CUDA: the
-    matrix products run in 16 bit, while LayerNorm, losses and weight updates
-    stay in 32 bit. bf16 needs no gradient scaling.
+    With `use_amp`, the forward pass runs under bf16 autocast on CUDA:
+    the matrix products run in 16 bit, while LayerNorm, losses and
+    weight updates stay in 32 bit. bf16 needs no gradient scaling.
 
     Args:
         model: MeshGraphNet or CNN.
@@ -280,12 +313,13 @@ def rollout_squared_errors(
 ):
     """Apply the model autoregressively.
 
-    Apply the model autoregressively for up to `num_steps` steps, starting
-    from the input history of `data`, and return the scaled squared state
-    errors of every step.
+    Apply the model autoregressively for up to `num_steps` steps,
+    starting from the input history of `data`, and return the scaled
+    squared state errors of every step.
 
-    The number of steps is limited by the stored future states and forcings.
-    Gradients flow through the whole rollout when autograd is enabled.
+    The number of steps is limited by the stored future states and
+    forcings. Gradients flow through the whole rollout when autograd is
+    enabled.
 
     Args:
         model: Model to evaluate.
@@ -320,7 +354,8 @@ def rollout_squared_errors(
         rollout_data = copy.copy(data)
         rollout_data.x = rollout_x
 
-        # Predicted target in physical units and the resulting next state
+        # Predicted target in physical units and the resulting next
+        # state
         prediction_y = unnormalize(
             predict(model, rollout_data, stats, use_amp),
             stats["mean_y"],

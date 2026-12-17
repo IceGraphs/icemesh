@@ -1,6 +1,9 @@
 """### 3.1.b General utilities.
 
-**Utilities.** `objectview` gives attribute access to the settings dictionary, `read_json_attribute` decodes JSON-valued NetCDF attributes, `set_seed` and `resolve_device` prepare the run, and `prepare_args` converts and checks `CONFIG`.
+**Utilities.** `objectview` gives attribute access to the settings
+dictionary, `read_json_attribute` decodes JSON-valued NetCDF attributes,
+`set_seed` and `resolve_device` prepare the run, and `prepare_args`
+converts and checks `CONFIG`.
 """
 
 import random
@@ -13,9 +16,9 @@ from icemesh.nb_targets import velocity_target_mode
 class objectview:
     """Expose the entries of a dictionary as object attributes.
 
-    The settings are handled as an objectview, so that they can be read as
-    `args.lr` and written back with `vars(args)`. The dictionary is shared,
-    not copied.
+    The settings are handled as an objectview, so that they can be read
+    as `args.lr` and written back with `vars(args)`. The dictionary is
+    shared, not copied.
 
     Used by: prepare_args, load_model_metadata.
     """
@@ -27,9 +30,9 @@ class objectview:
 def set_seed(seed):
     """Set random number generator seeds.
 
-    Seed the random number generators of Python, NumPy and PyTorch (CPU and
-    all CUDA devices), so that model initialization and shuffling are
-    reproducible.
+    Seed the random number generators of Python, NumPy and PyTorch (CPU
+    and all CUDA devices), so that model initialization and shuffling
+    are reproducible.
 
     Used by: section 4.1.
     """
@@ -61,7 +64,8 @@ def prepare_args(config):
     """Convert the settings dictionary to an objectview and check it.
 
     The dictionary is copied, so `config` itself is not modified.
-    Settings that describe the data (dt, parameterizations) are added in sections 4.2 and 4.3.
+    Settings that describe the data (dt, parameterizations) are added in
+    sections 4.2 and 4.3.
 
     Args:
         config: Settings dictionary (CONFIG in section 2).
@@ -81,7 +85,8 @@ def prepare_args(config):
     if args.past_steps < 0:
         raise ValueError("past_steps must be non-negative")
 
-    # Samples always contain at least one future step (validation rollout)
+    # Samples always contain at least one future step (validation
+    # rollout)
     if args.rollout_steps < 1:
         raise ValueError("rollout_steps must be at least 1")
 
@@ -90,7 +95,8 @@ def prepare_args(config):
 
     velocity_target_mode(args)  # raises for an unknown velocity_target
 
-    # Canonical melt input ("forcing" or "field"); raises for an unknown value
+    # Canonical melt input ("forcing" or "field"); raises for an unknown
+    # value
     args.melt_input = melt_input_mode(getattr(args, "melt_input", None))
 
     return args

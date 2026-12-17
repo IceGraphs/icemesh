@@ -1,6 +1,14 @@
 """### 3.10a Checkpoint names.
 
-**Name.** The checkpoint file name is `args.model_name` (characters other than letters, digits, `-`, `_` and `.` are replaced by `_`). When `model_name` is empty, `make_model_name` builds a short automatic name from the architecture and the settings that distinguish experiments, for example `mMGN_nl5_hd64_enc3_dec3_proc3_pt0_rs5_sn0.1_lp0_lamrol0_untT_upaF_parq_melfield`. Runs that differ only in other settings (for example `lr`, `batch_size` or `epochs`) receive the same automatic name, and the later run overwrites the earlier one; such runs need their own `model_name`.
+**Name.** The checkpoint file name is `args.model_name` (characters
+other than letters, digits, `-`, `_` and `.` are replaced by `_`). When
+`model_name` is empty, `make_model_name` builds a short automatic name
+from the architecture and the settings that distinguish experiments, for
+example
+`mMGN_nl5_hd64_enc3_dec3_proc3_pt0_rs5_sn0.1_lp0_lamrol0_untT_upaF_parq_melfield`.
+Runs that differ only in other settings (for example `lr`, `batch_size`
+or `epochs`) receive the same automatic name, and the later run
+overwrites the earlier one; such runs need their own `model_name`.
 """
 
 import re
@@ -10,10 +18,11 @@ from icemesh.nb_node_encoding import encode_parameterizations
 def make_model_name(args):
     """Build the automatic checkpoint name.
 
-    Build the automatic checkpoint name from the architecture settings and
-    the settings that distinguish experiments, as <code><value> tokens
-    joined by "_" (booleans as T/F, parameterizations as one-letter codes).
-    Settings that `args` does not contain are skipped.
+    Build the automatic checkpoint name from the architecture settings
+    and the settings that distinguish experiments, as <code><value>
+    tokens joined by "_" (booleans as T/F, parameterizations as
+    one-letter codes). Settings that `args` does not contain are
+    skipped.
 
     Used by: checkpoint_name.
     """
@@ -74,9 +83,9 @@ def make_model_name(args):
 def checkpoint_name(args):
     """Return the file name (without extension) of a model.
 
-    args.model_name when
-    it is set, otherwise the automatic name of make_model_name. Characters
-    other than letters, digits, '-', '_' and '.' are replaced by '_'.
+    args.model_name when it is set, otherwise the automatic name of
+    make_model_name. Characters other than letters, digits, '-', '_' and
+    '.' are replaced by '_'.
 
     Used by: train, sections 4.3 and 5.
     """

@@ -1,14 +1,35 @@
 r"""### 3.8 Model architectures.
 
-Both models share the constructor signature `(input_dim_node, input_dim_edge, hidden_dim, output_dim, args)` and the forward signature `(data, mean_x, std_x, mean_edge, std_edge)`. They normalize the node features themselves (`normalize_node_features`), flatten the time dimension of `data.x` into the feature dimension (temporal bundling of `past_steps + 1` frames) and return the normalized prediction `[N, 3]`.
+Both models share the constructor signature `(input_dim_node,
+input_dim_edge, hidden_dim, output_dim, args)` and the forward signature
+`(data, mean_x, std_x, mean_edge, std_edge)`. They normalize the node
+features themselves (`normalize_node_features`), flatten the time
+dimension of `data.x` into the feature dimension (temporal bundling of
+`past_steps + 1` frames) and return the normalized prediction `[N, 3]`.
 
 **MeshGraphNet (MGN).** Encoder–processor–decoder on the mesh graph:
 
-1. *Encoders:* MLPs map the node features (`node_input_dim · (past_steps + 1)`) and the normalized edge features `[dx, dy, distance]` to `hidden_dim` latent features, each followed by LayerNorm (`encoder_depth` layers).
-2. *Processor:* `num_layers` message-passing layers with separate weights (`ProcessorLayer`). Each layer updates every edge with its two end nodes, $e_{ij} \leftarrow e_{ij} + \mathrm{MLP}_e([h_i, h_j, e_{ij}])$, sums the updated edges at their target node and updates the node, $h_i \leftarrow h_i + \mathrm{MLP}_n([h_i, \sum_j e_{ij}])$. Both MLPs have `processor_depth` layers and end with LayerNorm. Edges are stored in both directions.
-3. *Decoder:* an MLP (`decoder_depth` layers, no LayerNorm) maps the latent node features to the three outputs.
+1. *Encoders:* MLPs map the node features (`node_input_dim · (past_steps
+   + 1)`) and the normalized edge features `[dx, dy, distance]` to
+   `hidden_dim` latent features, each followed by LayerNorm
+   (`encoder_depth` layers).
+2. *Processor:* `num_layers` message-passing layers with separate
+   weights (`ProcessorLayer`). Each layer updates every edge with its
+   two end nodes, $e_{ij} \leftarrow e_{ij} + \mathrm{MLP}_e([h_i, h_j,
+   e_{ij}])$, sums the updated edges at their target node and updates
+   the node, $h_i \leftarrow h_i + \mathrm{MLP}_n([h_i, \sum_j
+   e_{ij}])$. Both MLPs have `processor_depth` layers and end with
+   LayerNorm. Edges are stored in both directions.
+3. *Decoder:* an MLP (`decoder_depth` layers, no LayerNorm) maps the
+   latent node features to the three outputs.
 
-**CNN (baseline).** Represents the domain on its underlying regular grid. The grid size and spacing are inferred from `mesh_pos`; every node is placed in its grid cell and a binary mask channel marks the cells inside the domain. Missing cells are zero (the normalized mean) and are reset to zero after every layer. `num_layers` convolutions of size `kernel` with ReLU, optional BatchNorm and dropout; predictions are returned only at the original nodes, in their original order.
+**CNN (baseline).** Represents the domain on its underlying regular
+grid. The grid size and spacing are inferred from `mesh_pos`; every node
+is placed in its grid cell and a binary mask channel marks the cells
+inside the domain. Missing cells are zero (the normalized mean) and are
+reset to zero after every layer. `num_layers` convolutions of size
+`kernel` with ReLU, optional BatchNorm and dropout; predictions are
+returned only at the original nodes, in their original order.
 """
 
 import torch
@@ -27,13 +48,13 @@ from icemesh.nb_normalization import normalize_node_features
 def build_mlp(in_dim, hidden_dim, out_dim, num_layers, use_layernorm=True):
     """Build a multilayer perceptron.
 
-        Linear(in_dim -> hidden_dim) + ReLU
-        (num_layers - 2) x [Linear(hidden_dim -> hidden_dim) + ReLU]
-        Linear(hidden_dim -> out_dim)
-        optional LayerNorm(out_dim)
+        Linear(in_dim -> hidden_dim) + ReLU (num_layers - 2) x
+        [Linear(hidden_dim -> hidden_dim) + ReLU] Linear(hidden_dim ->
+        out_dim) optional LayerNorm(out_dim)
 
-    With num_layers = 1 a single Linear(in_dim -> out_dim) is used. LayerNorm
-    is only applied to the output, because the MLPs are shallow.
+    With num_layers = 1 a single Linear(in_dim -> out_dim) is used.
+    LayerNorm is only applied to the output, because the MLPs are
+    shallow.
 
     Used by: ProcessorLayer, MeshGraphNet.
     """
@@ -64,12 +85,13 @@ class ProcessorLayer(MessagePassing):
     """One MeshGraphNet message-passing layer.
 
     With residual edge and node updates (see the description above).
-    propagate() returns both the aggregated node messages and the updated edge features.
+    propagate() returns both the aggregated node messages and the
+    updated edge features.
 
     Args:
         in_channels: Width of the latent node and edge features.
-        out_channels: Width of the updated features (equal to in_channels for
-            the residual connections).
+        out_channels: Width of the updated features (equal to
+            in_channels for the residual connections).
         num_mlp_layers: Depth of the edge and node MLPs.
 
     Used by: MeshGraphNet.
@@ -109,12 +131,16 @@ class ProcessorLayer(MessagePassing):
                 module.reset_parameters()
 
     def forward(self, x, edge_index, edge_attr, size=None):
-        """Update the node features x [N, H] and edge features edge_attr [E, H].
+        """Update the node features and edge features.
+
+        Update the node features x [N, H] and edge features edge_attr
+        [E, H].
 
         Returns:
             (updated node features, updated edge features).
         """
-        # propagate() calls message() and aggregate(); aggregate() returns (nodes, edges)
+        # propagate() calls message() and aggregate(); aggregate()
+        # returns (nodes, edges)
         out, updated_edges = self.propagate(
             edge_index, x=x, edge_attr=edge_attr, size=(x.size(0), x.size(0))
         )
@@ -125,16 +151,21 @@ class ProcessorLayer(MessagePassing):
         return updated_nodes, updated_edges
 
     def message(self, x_i, x_j, edge_attr):
-        """Residual edge update e_ij + MLP_e([x_i, x_j, e_ij]) for every edge [E, H]."""
+        """Pass along the edge update.
+
+        Residual edge update e_ij + MLP_e([x_i, x_j, e_ij]) for every
+        edge [E, H].
+        """
         updated_edges = torch.cat([x_i, x_j, edge_attr], dim=1)
         return self.edge_mlp(updated_edges) + edge_attr
 
     def aggregate(self, updated_edges, index, dim_size=None):
         """Sum the updated edge features at their target nodes.
 
-        Sum the updated edge features at their target nodes (pure-PyTorch
-        replacement of torch_scatter.scatter(reduce="sum")) and also return
-        the edge features, so that propagate() returns both.
+        Sum the updated edge features at their target nodes
+        (pure-PyTorch replacement of
+        torch_scatter.scatter(reduce="sum")) and also return the edge
+        features, so that propagate() returns both.
         """
         num_nodes = int(index.max().item()) + 1 if dim_size is None else dim_size
 
@@ -152,8 +183,8 @@ class ProcessorLayer(MessagePassing):
 class MeshGraphNet(torch.nn.Module):
     """MeshGraphNet class.
 
-    Node and edge encoders, `num_layers` ProcessorLayers and a
-    node decoder (see the description above).
+    Node and edge encoders, `num_layers` ProcessorLayers and a node
+    decoder (see the description above).
 
     Args:
         input_dim_node: Number of node channels per time step in data.x.
@@ -171,11 +202,12 @@ class MeshGraphNet(torch.nn.Module):
 
         self.num_layers = args.num_layers
 
-        # Categorical encodings: used blocks are passed through unnormalized,
-        # unused blocks are dropped from the model input
+        # Categorical encodings: used blocks are passed through
+        # unnormalized, unused blocks are dropped from the model input
         self.encoding_blocks = node_encoding_blocks(args)
 
-        # Temporal bundling: past_steps + 1 frames are flattened into the features
+        # Temporal bundling: past_steps + 1 frames are flattened into
+        # the features
         input_dim_node = node_input_dim(input_dim_node, args) * (args.past_steps + 1)
 
         self.encoder_depth = getattr(args, "encoder_depth", 3)
@@ -199,7 +231,8 @@ class MeshGraphNet(torch.nn.Module):
             use_layernorm=True,
         )
 
-        # Processor: num_layers message-passing layers with separate weights
+        # Processor: num_layers message-passing layers with separate
+        # weights
         assert self.num_layers >= 1, "Number of message passing layers is not >=1"
 
         self.processor = nn.ModuleList(
@@ -207,7 +240,8 @@ class MeshGraphNet(torch.nn.Module):
             for _ in range(self.num_layers)
         )
 
-        # Decoder: latent features -> outputs (no LayerNorm on the outputs)
+        # Decoder: latent features -> outputs (no LayerNorm on the
+        # outputs)
         self.decoder = build_mlp(
             in_dim=hidden_dim,
             hidden_dim=hidden_dim,
@@ -217,7 +251,10 @@ class MeshGraphNet(torch.nn.Module):
         )
 
     def forward(self, data, mean_vec_x, std_vec_x, mean_vec_edge, std_vec_edge):
-        """Predict the normalized targets [N, output_dim] of a sample or batch.
+        """Predict normalized targets.
+
+        Predict the normalized targets [N, output_dim] of a sample or
+        batch.
 
         Used by: predict.
         """
@@ -252,12 +289,15 @@ class MeshGraphNet(torch.nn.Module):
 
 
 class CNN(nn.Module):
-    """Masked 2D CNN for non-rectangular domains on a regular underlying grid (see the description above).
+    """Masked 2D CNN.
+
+    For non-rectangular domains on a regular underlying grid (see the
+    description above).
 
     Expected input: data.x [total_valid_nodes, T, F], data.mesh_pos
-    [total_valid_nodes, 2] and data.batch [total_valid_nodes]. The full grid
-    dimensions are inferred from mesh_pos. Predictions are returned only for
-    the valid nodes.
+    [total_valid_nodes, 2] and data.batch [total_valid_nodes]. The full
+    grid dimensions are inferred from mesh_pos. Predictions are returned
+    only for the valid nodes.
 
     Args:
         input_dim_node: Number of node channels per time step in data.x.
@@ -277,7 +317,8 @@ class CNN(nn.Module):
         self.past_steps = getattr(args, "past_steps", 0)
         self.num_input_steps = self.past_steps + 1
 
-        # Channels after combining time and node features (unused encodings excluded)
+        # Channels after combining time and node features (unused
+        # encodings excluded)
         self.node_input_channels = (
             node_input_dim(input_dim_node, args) * self.num_input_steps
         )
@@ -344,7 +385,8 @@ class CNN(nn.Module):
             # Hidden channels -> outputs
             layers.append(convolution(hidden_dim, output_dim))
 
-        # A ModuleList allows the mask to be applied after every operation
+        # A ModuleList allows the mask to be applied after every
+        # operation
         self.net = nn.ModuleList(layers)
 
     def _coordinate_to_index(self, coordinates, grid_size, axis_name):
@@ -369,7 +411,8 @@ class CNN(nn.Module):
         if indices.min() < 0 or indices.max() >= grid_size:
             raise ValueError(f"{axis_name} coordinates fall outside the inferred grid")
 
-        # Reconstruct the coordinates to verify the regular-grid assumption
+        # Reconstruct the coordinates to verify the regular-grid
+        # assumption
         reconstructed_coordinates = (
             coordinate_min + indices.to(coordinates.dtype) * spacing
         )
@@ -386,7 +429,10 @@ class CNN(nn.Module):
         return indices
 
     def _construct_dense_grid(self, x, mesh_pos, batch):
-        """Place the valid nodes into the complete rectangular grid of every graph in the batch.
+        """Construct a dense grid.
+
+        Place the valid nodes into the complete rectangular grid of
+        every graph in the batch.
 
         Returns:
             (dense features [B, C, ny, nx], domain mask [B, 1, ny, nx],
@@ -402,7 +448,8 @@ class CNN(nn.Module):
             coordinates=mesh_pos[:, 1], grid_size=self.ny, axis_name="y"
         )
 
-        # Flattened grid index, offset so that each graph occupies its own grid
+        # Flattened grid index, offset so that each graph occupies its
+        # own grid
         local_indices = y_indices * self.nx + x_indices
         dense_indices = batch * nodes_per_grid + local_indices
 
@@ -429,7 +476,10 @@ class CNN(nn.Module):
         return dense_x, domain_mask, dense_indices
 
     def forward(self, data, mean_vec_x, std_vec_x, *unused):
-        """Predict the normalized targets [N, output_dim] at the valid nodes.
+        """Predict the normalized targets.
+
+        Predict the normalized targets [N, output_dim] at the valid
+        nodes.
 
         The edge statistics are not used.
 
@@ -457,7 +507,8 @@ class CNN(nn.Module):
                 f"Expected mesh_pos with shape [nodes, 2] but received {mesh_pos.shape}"
             )
 
-        # Grid spacing: smallest positive difference between coordinate levels
+        # Grid spacing: smallest positive difference between coordinate
+        # levels
         unique_x = torch.unique(mesh_pos[:, 0]).sort().values
         unique_y = torch.unique(mesh_pos[:, 1]).sort().values
 
@@ -471,7 +522,8 @@ class CNN(nn.Module):
         self.nx = int(torch.round((unique_x.max() - unique_x.min()) / dx).item()) + 1
         self.ny = int(torch.round((unique_y.max() - unique_y.min()) / dy).item()) + 1
 
-        # Normalize the continuous features; encodings are kept or dropped
+        # Normalize the continuous features; encodings are kept or
+        # dropped
         x = normalize_node_features(x, mean_vec_x, std_vec_x, self.encoding_blocks)
 
         # Combine the time and feature dimensions into channels
@@ -482,7 +534,8 @@ class CNN(nn.Module):
                 f"Expected {self.node_input_channels} flattened features but received {x.size(1)}"
             )
 
-        # Graph index of every node (one graph when no batch vector is present)
+        # Graph index of every node (one graph when no batch vector is
+        # present)
         if hasattr(data, "batch") and data.batch is not None:
             batch = data.batch.long()
         else:
@@ -514,7 +567,9 @@ class CNN(nn.Module):
 def choose_model(
     num_node_features, num_edge_features, num_output_features, args, device
 ):
-    """Build the architecture selected by args.model_type ("MGN" or "CNN").
+    """Build the architecture.
+
+    Selected by args.model_type ("MGN" or "CNN").
 
     With args.hidden_dim and move it to `device`.
 

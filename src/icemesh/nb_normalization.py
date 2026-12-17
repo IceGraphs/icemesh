@@ -2,13 +2,20 @@
 
 All normalization statistics are computed from the training split only.
 
-- **Node features:** mean and standard deviation per channel over all nodes, using only the current (last) input time step. Encoding channels are included in the statistics but never normalized (`normalize_node_features`).
-- **Edge features:** mean and standard deviation of `[dx, dy, distance]`.
+- **Node features:** mean and standard deviation per channel over all
+  nodes, using only the current (last) input time step. Encoding
+  channels are included in the statistics but never normalized
+  (`normalize_node_features`).
+- **Edge features:** mean and standard deviation of `[dx, dy,
+  distance]`.
 - **Targets:** mean and standard deviation of the three target channels.
 
-Standard deviations are clamped to at least `eps` to avoid division by zero.
+Standard deviations are clamped to at least `eps` to avoid division by
+zero.
 
-The statistics are passed around as a list `[mean_x, std_x, mean_edge, std_edge, mean_y, std_y, counts]` (the format of the metadata file) and, on the compute device, as a dictionary created by `stats_to_device`.
+The statistics are passed around as a list `[mean_x, std_x, mean_edge,
+std_edge, mean_y, std_y, counts]` (the format of the metadata file) and,
+on the compute device, as a dictionary created by `stats_to_device`.
 """
 
 import warnings
@@ -18,12 +25,13 @@ import torch
 def compute_stats(data_list, eps=1e-8):
     """Compute graph features.
 
-    Compute the featurewise mean and standard deviation of the node features
-    (x), edge features (edge_attr) and targets (y), pooled over all graphs.
+    Compute the featurewise mean and standard deviation of the node
+    features (x), edge features (edge_attr) and targets (y), pooled over
+    all graphs.
 
-    Node features with a time dimension [N, T, F] use only the last (current)
-    time step. Sums are accumulated in float64, so no large concatenated
-    tensors are needed.
+    Node features with a time dimension [N, T, F] use only the last
+    (current) time step. Sums are accumulated in float64, so no large
+    concatenated tensors are needed.
 
     Args:
         data_list: Iterable of PyG Data objects (for example a
@@ -57,7 +65,8 @@ def compute_stats(data_list, eps=1e-8):
             if getattr(data, "x", None) is not None:
                 x = data.x
 
-                # Time series of node features: only the current time step
+                # Time series of node features: only the current time
+                # step
                 if x.dim() == 3:
                     x = x[:, -1, :]
 
@@ -96,10 +105,12 @@ def compute_stats(data_list, eps=1e-8):
 
 
 def normalize(tensor, mean_vec, std_vec):
-    """Normalize featurewise along the last dimension: (tensor - mean) / std.
+    """Normalize featurewise along the last dimension.
 
-    `mean_vec` and `std_vec` have shape [F] with F = tensor.shape[-1]; any
-    leading dimensions are broadcast.
+    The computation is (tensor - mean) / std.
+
+    `mean_vec` and `std_vec` have shape [F] with F = tensor.shape[-1];
+    any leading dimensions are broadcast.
 
     Used by: normalize_node_features, MeshGraphNet, loss_terms,
     evaluate_single_step_trajectory, evaluate_rollout_trajectory.
@@ -117,16 +128,21 @@ def unnormalize(tensor, mean_vec, std_vec):
 
 
 def normalize_node_features(x, mean_vec_x, std_vec_x, encoding_blocks):
-    """Normalize node features [..., F] that end with categorical encoding blocks.
+    """Normalize node features [..., F].
+
+    Specifically the features that end with categorical encoding blocks.
 
     The continuous channels are normalized. Every used encoding block is
-    appended unchanged and every unused block is dropped, so the model does
-    not see it. Without encoding channels all features are normalized.
+    appended unchanged and every unused block is dropped, so the model
+    does not see it. Without encoding channels all features are
+    normalized.
 
     Args:
         x: Node features [..., F].
-        mean_vec_x: Mean of at least the F - C continuous channels (C = number of encoding channels).
-        std_vec_x: Standard deviation of at least the F - C continuous channels (C = number of encoding channels).
+        mean_vec_x: Mean of at least the F - C continuous channels (C =
+            number of encoding channels).
+        std_vec_x: Standard deviation of at least the F - C continuous
+            channels (C = number of encoding channels).
         encoding_blocks: Output of node_encoding_blocks(args).
 
     Returns:
@@ -153,8 +169,8 @@ def normalize_node_features(x, mean_vec_x, std_vec_x, encoding_blocks):
             f"{C} encoding channels leave no continuous features in {F} node features"
         )
 
-    # Encodings are never normalized, so the statistics only need to cover the
-    # continuous channels
+    # Encodings are never normalized, so the statistics only need to
+    # cover the continuous channels
     if mean_vec_x.shape[0] < F - C:
         raise ValueError(
             f"Normalization statistics have {mean_vec_x.shape[0]} node features but data.x "
@@ -180,9 +196,9 @@ def normalize_node_features(x, mean_vec_x, std_vec_x, encoding_blocks):
 def stats_to_device(stats_list, device):
     """Move the statistics to a device.
 
-    Convert the statistics list [mean_x, std_x, mean_edge, std_edge, mean_y,
-    std_y, counts] to a dictionary of tensors on `device` with the keys
-    mean_x, std_x, mean_edge, std_edge, mean_y and std_y.
+    Convert the statistics list [mean_x, std_x, mean_edge, std_edge,
+    mean_y, std_y, counts] to a dictionary of tensors on `device` with
+    the keys mean_x, std_x, mean_edge, std_edge, mean_y and std_y.
 
     Used by: train, prepare_model_for_inference.
     """

@@ -1,17 +1,26 @@
 """### 3.10b Metadata files.
 
-**Metadata file.** Every checkpoint `<name>.pt` has one metadata file `<name>_metadata.nc`:
+**Metadata file.** Every checkpoint `<name>.pt` has one metadata file
+`<name>_metadata.nc`:
 
 | Content | Stored as |
 |---|---|
-| normalization statistics | variables `mean_x`, `std_x`, `mean_edge`, `std_edge`, `mean_y`, `std_y`; attribute `normalization_counts_json` |
+| normalization statistics | variables `mean_x`, `std_x`, `mean_edge`,
+`std_edge`, `mean_y`, `std_y`; attribute `normalization_counts_json` |
 | all settings (`vars(args)`) | attribute `args_json` |
-| data split: source, file-name filter, split settings and the files of every split | key `data_split` in `args_json` |
-| input, edge and target channel names | attributes `input_feature_names_json`, `edge_feature_names_json`, `target_feature_names_json` |
-| datasets used (files, parameterizations, seeds, sample counts, years, value ranges) | attribute `datasets_json` |
-| training information (best epoch, losses, training time, device, parameter count, physics floor) | attribute `training_json` |
+| data split: source, file-name filter, split settings and the files of
+every split | key `data_split` in `args_json` |
+| input, edge and target channel names | attributes
+`input_feature_names_json`, `edge_feature_names_json`,
+`target_feature_names_json` |
+| datasets used (files, parameterizations, seeds, sample counts, years,
+value ranges) | attribute `datasets_json` |
+| training information (best epoch, losses, training time, device,
+parameter count, physics floor) | attribute `training_json` |
 
-Testing reads the statistics and settings from the metadata file (`load_model_args`, `load_model_stats`); a checkpoint without metadata file cannot be tested.
+Testing reads the statistics and settings from the metadata file
+(`load_model_args`, `load_model_stats`); a checkpoint without metadata
+file cannot be tested.
 """
 
 import json
@@ -30,7 +39,10 @@ from icemesh.nb_utilities import objectview
 
 
 def model_metadata_path(model_dir, checkpoint_file):
-    """Return the path of the metadata file <name>_metadata.nc of a checkpoint file <name>.pt.
+    """Return the path of the metadata file.
+
+    Return the path of the metadata file <name>_metadata.nc of a
+    checkpoint file <name>.pt.
 
     Used by: train, load_model_metadata, required_model_metadata.
     """
@@ -40,8 +52,9 @@ def model_metadata_path(model_dir, checkpoint_file):
 def describe_dataset(dataset):
     """Summarize a TrajectoryWindowDataset for the metadata file.
 
-    Numbers of trajectories, seeds and samples, trajectories per parameterization,
-    window settings, mesh size, years, value ranges and file names.
+    Numbers of trajectories, seeds and samples, trajectories per
+    parameterization, window settings, mesh size, years, value ranges
+    and file names.
 
     Returns:
         Dictionary, or None for an empty or missing dataset.
@@ -102,7 +115,10 @@ def describe_dataset(dataset):
 
 
 def input_feature_names(dataset):
-    """Return the names of the model input channels of a TrajectoryWindowDataset.
+    """Return the names of the model input channels.
+
+    Return the names of the model input channels of a
+    TrajectoryWindowDataset.
 
     Return physical fields, then static encodings, or an empty list.
 
@@ -127,7 +143,8 @@ def save_model_metadata(
     Args:
         path: Destination <name>_metadata.nc.
         args: Settings; Path values are stored as strings.
-        stats_list: [mean_x, std_x, mean_edge, std_edge, mean_y, std_y, counts].
+        stats_list: [mean_x, std_x, mean_edge, std_edge, mean_y, std_y,
+            counts].
         feature_names: Names of the input channels.
         datasets: Output of describe_dataset per split.
         training: Training information (see train).
@@ -186,9 +203,9 @@ def load_model_metadata(model_dir, checkpoint_file):
     """Read the metadata file <name>_metadata.nc of a checkpoint.
 
     Returns:
-        Dictionary with "args" (objectview), "stats" (list as returned by
-        compute_stats), "input_feature_names", "datasets" and "training", or
-        None when the checkpoint has no metadata file.
+        Dictionary with "args" (objectview), "stats" (list as returned
+        by compute_stats), "input_feature_names", "datasets" and
+        "training", or None when the checkpoint has no metadata file.
 
     Used by: required_model_metadata.
     """
@@ -241,7 +258,9 @@ def required_model_metadata(model_dir, checkpoint_file):
 
 
 def load_model_stats(model_dir, checkpoint_file):
-    """Return the normalization statistics of a checkpoint from its metadata file.
+    """Return the normalization statistics of a checkpoint.
+
+    From its metadata file.
 
     Used by: prepare_model_for_inference.
     """

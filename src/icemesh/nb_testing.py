@@ -1,29 +1,85 @@
 """### 3.12 Testing utilities.
 
-**Model preparation.** `prepare_model_for_inference` restores a saved model for testing: it reads the settings from the metadata file (`load_model_args`), determines the history length and device, checks that the checkpoint was trained with the time step of the test data, loads the normalization statistics, aligns the encoding settings with the test data, rebuilds the architecture and loads the weights. The result is a *context* dictionary that the evaluation functions use:
+**Model preparation.** `prepare_model_for_inference` restores a saved
+model for testing: it reads the settings from the metadata file
+(`load_model_args`), determines the history length and device, checks
+that the checkpoint was trained with the time step of the test data,
+loads the normalization statistics, aligns the encoding settings with
+the test data, rebuilds the architecture and loads the weights. The
+result is a *context* dictionary that the evaluation functions use:
 
 | Key | Content |
 |---|---|
 | `args` | settings of the checkpoint |
 | `model` | model in eval mode on `device` |
 | `model_path`, `checkpoint_file` | checkpoint location and file name |
-| `past_steps`, `dt`, `device` | history length, time step and compute device |
+| `past_steps`, `dt`, `device` | history length, time step and compute
+device |
 | `num_trainable` | number of trainable parameters |
-| `stats`, `stats_cpu` | normalization statistics on the device and on the CPU (keys of `stats_to_device`) |
+| `stats`, `stats_cpu` | normalization statistics on the device and on
+the CPU (keys of `stats_to_device`) |
 
-**Evaluation at the original regular nodes.** The ground truth comes from the simulator on its regular grid. All models and meshes are therefore evaluated at the nodes of the original regular mesh, where the ground truth exists exactly. For a test file on an irregular mesh, `load_reference_trajectory` loads the regular file named in its attribute `reference_trajectory` with the same settings and checks that both have the same start times. The predictions are interpolated to the regular nodes with barycentric interpolation inside the triangles of the model mesh; reference nodes that fall just outside the model mesh use the nearest model node. For a regular test file the reference is the file itself and the mapping is the identity.
+**Evaluation at the original regular nodes.** The ground truth comes
+from the simulator on its regular grid. All models and meshes are
+therefore evaluated at the nodes of the original regular mesh, where the
+ground truth exists exactly. For a test file on an irregular mesh,
+`load_reference_trajectory` loads the regular file named in its
+attribute `reference_trajectory` with the same settings and checks that
+both have the same start times. The predictions are interpolated to the
+regular nodes with barycentric interpolation inside the triangles of the
+model mesh; reference nodes that fall just outside the model mesh use
+the nearest model node. For a regular test file the reference is the
+file itself and the mapping is the identity.
 
-The errors are area-weighted with the area that each regular node represents (one third of every adjacent triangle), so RMSE and MAE do not depend on node density or mesh resolution. Normalized errors are computed after the interpolation; because normalization is affine, this is equivalent to interpolating normalized values.
+The errors are area-weighted with the area that each regular node
+represents (one third of every adjacent triangle), so RMSE and MAE do
+not depend on node density or mesh resolution. Normalized errors are
+computed after the interpolation; because normalization is affine, this
+is equivalent to interpolating normalized values.
 
-**Interpolation floor and baselines.** The interpolation floor is the true state on the test mesh, interpolated to the regular nodes and compared with the reference: the error of the mesh alone, without a model. The baselines need no model either: persistence keeps the current true state (single-step only, because over a rollout it only measures how far the ice changes), and constant tendency continues the last observed change (`constant_tendency_states`; negative thickness is set to 0). Floor and baselines are computed on the test mesh and interpolated like the predictions, and `evaluation_metrics` computes the same metrics for all of them.
+**Interpolation floor and baselines.** The interpolation floor is the
+true state on the test mesh, interpolated to the regular nodes and
+compared with the reference: the error of the mesh alone, without a
+model. The baselines need no model either: persistence keeps the current
+true state (single-step only, because over a rollout it only measures
+how far the ice changes), and constant tendency continues the last
+observed change (`constant_tendency_states`; negative thickness is set
+to 0). Floor and baselines are computed on the test mesh and
+interpolated like the predictions, and `evaluation_metrics` computes the
+same metrics for all of them.
 
-**Regions.** `evaluation_region_masks` assigns every regular node per time step to one of three regions (`EVALUATION_REGIONS`), using the true state: the grounding-line zone contains the nodes within `grounding_line_band` of a node of the opposite kind (grounded, HAF > 0, or floating); the other grounded nodes form the region `grounded`, the other floating nodes the region `floating`. `area_weighted_region_errors` computes the area-weighted RMSE and MAE per region; a region without nodes gives NaN.
+**Regions.** `evaluation_region_masks` assigns every regular node per
+time step to one of three regions (`EVALUATION_REGIONS`), using the true
+state: the grounding-line zone contains the nodes within
+`grounding_line_band` of a node of the opposite kind (grounded, HAF > 0,
+or floating); the other grounded nodes form the region `grounded`, the
+other floating nodes the region `floating`.
+`area_weighted_region_errors` computes the area-weighted RMSE and MAE
+per region; a region without nodes gives NaN.
 
-**Integrated quantities.** `integrated_ice_quantities` computes, at the regular nodes, the volume above flotation (sum of node area times `thickness_above_flotation`), the grounded area and the grounding-line position on the centreline (`centreline_grounding_line`: the first transition from grounded to floating ice in +x along the nodes with the smallest y, linearly interpolated). They refer to the modelled domain (for MISMIP+ the half domain, 0–40 km in y).
+**Integrated quantities.** `integrated_ice_quantities` computes, at the
+regular nodes, the volume above flotation (sum of node area times
+`thickness_above_flotation`), the grounded area and the grounding-line
+position on the centreline (`centreline_grounding_line`: the first
+transition from grounded to floating ice in +x along the nodes with the
+smallest y, linearly interpolated). They refer to the modelled domain
+(for MISMIP+ the half domain, 0–40 km in y).
 
-**Mass-balance residual.** During the rollout, `continuity_residual` (section 3.5) is evaluated on the model mesh for every predicted step and for the true step, with the stored basal melt of the step; `area_weighted_rms` reduces each to one value in m/yr.
+**Mass-balance residual.** During the rollout, `continuity_residual`
+(section 3.5) is evaluated on the model mesh for every predicted step
+and for the true step, with the stored basal melt of the step;
+`area_weighted_rms` reduces each to one value in m/yr.
 
-**Result files.** `save_results_to_netcdf` flattens the nested result dictionary into one NetCDF file: nested keys are joined with `__` (for example `results["mesh"]["mesh_pos"]` becomes `mesh__mesh_pos`), tensors and arrays are stored as compressed variables with dimensions `<name>_dim_<i>`, strings and scalars as global attributes `attribute__<name>`, and other values (lists) as JSON text in `json__<name>`. File names are `<model>__<trajectory>_<suffix>.nc`; settings tokens that do not distinguish the compared runs (`sch`, `dr`, `wd`, `ot`, `sh`, `dev`) are removed from older checkpoint names to stay within the Windows limit of 255 characters.
+**Result files.** `save_results_to_netcdf` flattens the nested result
+dictionary into one NetCDF file: nested keys are joined with `__` (for
+example `results["mesh"]["mesh_pos"]` becomes `mesh__mesh_pos`), tensors
+and arrays are stored as compressed variables with dimensions
+`<name>_dim_<i>`, strings and scalars as global attributes
+`attribute__<name>`, and other values (lists) as JSON text in
+`json__<name>`. File names are `<model>__<trajectory>_<suffix>.nc`;
+settings tokens that do not distinguish the compared runs (`sch`, `dr`,
+`wd`, `ot`, `sh`, `dev`) are removed from older checkpoint names to stay
+within the Windows limit of 255 characters.
 """
 
 from pathlib import Path
@@ -58,18 +114,20 @@ def resolve_model_past_steps(model_args, fallback_past_steps):
 def prepare_model_for_inference(
     run_name, checkpoint_file, test_filepaths, args, model_dir
 ):
-    """Restore one saved model for single-step or rollout testing (see the description above).
+    """Restore one saved model for single-step or rollout testing.
 
-    The input and output dimensions are taken from the
-    first sample of the first test trajectory.
+    See the description above for details.
+
+    The input and output dimensions are taken from the first sample of
+    the first test trajectory.
 
     Args:
         run_name: Label of the model (error messages).
         checkpoint_file: Checkpoint file name in `model_dir`.
         test_filepaths: Paths of the test trajectories.
-        args: Current settings; fallback for past_steps and device when the
-            checkpoint settings do not contain them. args.dt is the time
-            step of the test data (section 4.3).
+        args: Current settings; fallback for past_steps and device when
+            the checkpoint settings do not contain them. args.dt is the
+            time step of the test data (section 4.3).
         model_dir: Directory of the checkpoint and its metadata file.
 
     Returns:
@@ -87,7 +145,8 @@ def prepare_model_for_inference(
     if not hasattr(model_args, "past_steps"):
         model_args.past_steps = past_steps
 
-    # Device of the checkpoint settings, or the CPU when CUDA is not available
+    # Device of the checkpoint settings, or the CPU when CUDA is not
+    # available
     device = resolve_device(getattr(model_args, "device", args.device))
 
     # The model must be applied with the time step it was trained with
@@ -135,7 +194,8 @@ def prepare_model_for_inference(
     num_edge_features = int(sample.edge_attr.shape[-1])
     num_output_features = int(sample.y.shape[-1])
 
-    # Align the encoding blocks of the checkpoint with the channels in the data
+    # Align the encoding blocks of the checkpoint with the channels in
+    # the data
     match_encodings_to_data(
         model_args, encoding_layout_for_model(model_args, sample_metadata)
     )

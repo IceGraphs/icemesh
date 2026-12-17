@@ -11,8 +11,8 @@ import xarray as xr
 def _sanitize_netcdf_name(name):
     """Convert a dictionary key to a valid NetCDF variable name.
 
-    Unsupported characters become "_", and names starting with a digit get the prefix
-    "var_".
+    Unsupported characters become "_", and names starting with a digit
+    get the prefix "var_".
 
     Used by: _flatten_dictionary.
     """
@@ -51,9 +51,10 @@ def _flatten_dictionary(dictionary, parent_key=""):
 # Windows (NTFS) allows at most 255 characters per file name
 MAX_FILENAME_LENGTH = 255
 
-# Checkpoint-name tokens left out of result file names: dr, wd, ot and sh have
-# the same value in every trained model, dev records the training hardware and
-# sch the scheduler type, so they do not distinguish the compared runs
+# Checkpoint-name tokens left out of result file names: dr, wd, ot and
+# sh have the same value in every trained model, dev records the
+# training hardware and sch the scheduler type, so they do not
+# distinguish the compared runs
 UNIMPORTANT_NAME_KEYS = ("sch", "dr", "wd", "ot", "sh", "dev")
 UNIMPORTANT_NAME_PATTERN = re.compile(
     r"_(?:" + "|".join(UNIMPORTANT_NAME_KEYS) + r")[^_]*"
@@ -61,7 +62,10 @@ UNIMPORTANT_NAME_PATTERN = re.compile(
 
 
 def shorten_model_identifier(model_identifier):
-    """Remove the unimportant <key><value> tokens (UNIMPORTANT_NAME_KEYS) from a checkpoint name.
+    """Shorten a checkpoint name.
+
+    Remove the unimportant <key><value> tokens (UNIMPORTANT_NAME_KEYS)
+    from a checkpoint name.
 
     Used by: make_result_filename.
     """
@@ -71,8 +75,8 @@ def shorten_model_identifier(model_identifier):
 def make_result_filename(model_identifier, trajectory_identifier, suffix):
     """Build the result file name <model>__<trajectory>_<suffix>.nc.
 
-    With the unimportant tokens removed from the model identifier, and check the
-    length limit.
+    With the unimportant tokens removed from the model identifier, and
+    check the length limit.
 
     Used by: evaluate_models.
     """
@@ -88,7 +92,9 @@ def make_result_filename(model_identifier, trajectory_identifier, suffix):
 
 
 def save_results_to_netcdf(results, output_path, result_type, compression_level=4):
-    """Save a nested result dictionary as one compressed NetCDF file (see the description above).
+    """Save a nested result dictionary.
+
+    As one compressed NetCDF file (see the description above).
 
     Args:
         results: Nested result dictionary of an evaluation function.
@@ -114,7 +120,8 @@ def save_results_to_netcdf(results, output_path, result_type, compression_level=
 
     for variable_name, value in _flatten_dictionary(results).items():
         if torch.is_tensor(value) or isinstance(value, np.ndarray):
-            # Tensors and arrays become variables with one dimension name per axis
+            # Tensors and arrays become variables with one dimension
+            # name per axis
             array = (
                 value.detach().cpu().numpy()
                 if torch.is_tensor(value)

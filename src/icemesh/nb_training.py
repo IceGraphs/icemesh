@@ -1,36 +1,62 @@
 r"""### 3.11 Losses, validation and training.
 
-**Loss.** For a batch, the model predicts the normalized targets. The loss terms are:
+**Loss.** For a batch, the model predicts the normalized targets. The
+loss terms are:
 
-- *Data loss:* weighted RMSE between the normalized prediction and the normalized target, $L_\mathrm{data} = \sqrt{\overline{w_c\,(\hat y_c - y_c)^2}}$, with the output weights $w$ of `u`, `v`, `h` scaled to a mean of 1 (`normalized_output_weights`). Lower velocity weights keep the year-to-year velocity jumps of the simulations from dominating the loss.
-- *Physics loss* (`lambda_phys > 0`): RMSE of the continuity residual of section 3.5, scaled by `std(dh/dt)`.
-- *Rollout loss* (`lambda_rollout > 0`): weighted RMSE of the scaled state errors over `rollout_steps` autoregressive steps (section 3.6).
+- *Data loss:* weighted RMSE between the normalized prediction and the
+  normalized target, $L_\mathrm{data} = \sqrt{\overline{w_c\,(\hat y_c -
+  y_c)^2}}$, with the output weights $w$ of `u`, `v`, `h` scaled to a
+  mean of 1 (`normalized_output_weights`). Lower velocity weights keep
+  the year-to-year velocity jumps of the simulations from dominating the
+  loss.
+- *Physics loss* (`lambda_phys > 0`): RMSE of the continuity residual of
+  section 3.5, scaled by `std(dh/dt)`.
+- *Rollout loss* (`lambda_rollout > 0`): weighted RMSE of the scaled
+  state errors over `rollout_steps` autoregressive steps (section 3.6).
 
-$$
-L_\mathrm{total} = L_\mathrm{data} + \lambda_\mathrm{phys}\,L_\mathrm{physics} + \lambda_\mathrm{rollout}\,L_\mathrm{rollout}
-$$
+$$ L_\mathrm{total} = L_\mathrm{data}
++ \lambda_\mathrm{phys}\,L_\mathrm{physics}
++ \lambda_\mathrm{rollout}\,L_\mathrm{rollout} $$
 
 All three terms are backpropagated when their weight is positive.
 
 **Training loop** (`train`), per epoch:
 
-1. Stop before the epoch when another epoch of the previous duration would exceed `max_train_time`, so that every logged epoch is complete.
+1. Stop before the epoch when another epoch of the previous duration
+   would exceed `max_train_time`, so that every logged epoch is
+   complete.
 2. Draw new start times (`start_time_stride`).
-3. For every batch: add training noise (`sigma_noise > 0`), compute the loss terms, backpropagate, clip the gradient norm (`grad_clip_norm`) and update the weights. Squared errors are accumulated over the epoch (`LossAccumulator`), so the epoch losses are RMSE values over all nodes, not means of batch values.
-4. Validate (`validate`): data, physics and rollout loss over the complete validation split without noise. The physics and rollout losses are always computed for monitoring; the validation total loss uses the same weights as the training loss.
-5. When the validation total loss improves, save the weights (`<name>.pt`) and the metadata file.
-6. Print the epoch summary and step the learning-rate scheduler (the plateau scheduler uses the validation total loss).
+3. For every batch: add training noise (`sigma_noise > 0`), compute the
+   loss terms, backpropagate, clip the gradient norm (`grad_clip_norm`)
+   and update the weights. Squared errors are accumulated over the epoch
+   (`LossAccumulator`), so the epoch losses are RMSE values over all
+   nodes, not means of batch values.
+4. Validate (`validate`): data, physics and rollout loss over the
+   complete validation split without noise. The physics and rollout
+   losses are always computed for monitoring; the validation total loss
+   uses the same weights as the training loss.
+5. When the validation total loss improves, save the weights
+   (`<name>.pt`) and the metadata file.
+6. Print the epoch summary and step the learning-rate scheduler (the
+   plateau scheduler uses the validation total loss).
 
-Before the first epoch, the physics loss floor of the training and validation data is printed (section 3.5). After training, the metadata file is updated with the final training information and the loss histories are written to `<name>_training_results.npz`:
+Before the first epoch, the physics loss floor of the training and
+validation data is printed (section 3.5). After training, the metadata
+file is updated with the final training information and the loss
+histories are written to `<name>_training_results.npz`:
 
 | Key | Content |
 |---|---|
-| `train_*_losses`, `val_*_losses` (`*` = data, physics, rollout, total) | loss per epoch |
-| `train_data_losses_per_channel`, `val_data_losses_per_channel` | unweighted data RMSE per output [epochs, 3] |
+| `train_*_losses`, `val_*_losses` (`*` = data, physics, rollout, total)
+| loss per epoch |
+| `train_data_losses_per_channel`, `val_data_losses_per_channel` |
+unweighted data RMSE per output [epochs, 3] |
 | `mse` | training total loss per epoch (same as `train_total_losses`) |
 | `learning_rates` | learning rate per epoch |
-| `best_validation_loss`, `best_epoch` | lowest validation total loss and its epoch (1-based; -1 if none) |
-| `physics_floor_train`, `physics_floor_val` | physics loss of the true targets |
+| `best_validation_loss`, `best_epoch` | lowest validation total loss
+and its epoch (1-based; -1 if none) |
+| `physics_floor_train`, `physics_floor_val` | physics loss of the true
+targets |
 """
 
 import copy
@@ -68,8 +94,8 @@ def normalized_output_weights(args, device):
     """Give the normalized output weights.
 
     Return the weights of u, v and h in the data and rollout loss
-    (args.output_weights, default equal weights), scaled to a mean of 1 so
-    that the loss stays on the scale of the unweighted loss.
+    (args.output_weights, default equal weights), scaled to a mean of 1
+    so that the loss stays on the scale of the unweighted loss.
 
     Used by: train.
     """
@@ -118,11 +144,11 @@ def loss_terms(
 ):
     """Compute the loss terms of one batch.
 
-    The loss is the squared errors (for the epoch
-    accumulation) and the RMSE losses (for backpropagation).
+    The loss is the squared errors (for the epoch accumulation) and the
+    RMSE losses (for backpropagation).
 
-    The terms are built in the order data, physics, rollout, the same order
-    as in the original training loop.
+    The terms are built in the order data, physics, rollout, the same
+    order as in the original training loop.
 
     Args:
         model: Model to evaluate.
@@ -130,19 +156,21 @@ def loss_terms(
         stats: Statistics dictionary from stats_to_device.
         dt: Time step.
         velocity_target: "tendency" or "state".
-        output_weights: [3] weights of u, v and h (normalized_output_weights).
+        output_weights: [3] weights of u, v and h
+            (normalized_output_weights).
         compute_physics: Compute the continuity residual.
         rollout_steps: Number of rollout steps; 0 skips the rollout.
         use_amp: Enable bf16 autocast.
 
     Returns:
         Dictionary with
-        - se_data: squared data errors [N, 3] in normalized target space,
+        - se_data: squared data errors [N, 3] in normalized target
+          space,
         - data_loss: weighted RMSE of se_data,
-        - physics_sq, physics_loss: squared scaled residuals [N] and their
-          RMSE, or None,
-        - se_rollout, rollout_loss: squared scaled rollout errors
-          [N, steps, 3] and their weighted RMSE, or None.
+        - physics_sq, physics_loss: squared scaled residuals [N] and
+          their RMSE, or None,
+        - se_rollout, rollout_loss: squared scaled rollout errors [N,
+          steps, 3] and their weighted RMSE, or None.
 
     Used by: train, validate.
     """
@@ -161,14 +189,16 @@ def loss_terms(
     }
 
     if compute_physics:
-        # Predicted target in physical units and the predicted next state
+        # Predicted target in physical units and the predicted next
+        # state
         prediction = unnormalize(normalized_prediction, stats["mean_y"], stats["std_y"])
         dhdt = prediction[:, -1]
         next_state = next_state_from_prediction(
             data.x[:, -1, STATE_CHANNELS], prediction, dt, velocity_target
         )
 
-        # Continuity residual with the flux of the predicted next state, scaled by std(dh/dt)
+        # Continuity residual with the flux of the predicted next state,
+        # scaled by std(dh/dt)
         residual = (
             continuity_residual(data, dhdt, next_state=next_state) / stats["std_y"][-1]
         )
@@ -190,9 +220,9 @@ def loss_terms(
 class LossAccumulator:
     """Accumulate squared errors.
 
-    Accumulate squared errors over all batches of an epoch and convert them
-    to RMSE losses. The data and rollout errors are weighted with the output
-    weights; the data loss per output channel is unweighted.
+    Accumulate squared errors over all batches of an epoch and convert
+    them to RMSE losses. The data and rollout errors are weighted with
+    the output weights; the data loss per output channel is unweighted.
 
     Used by: train, validate.
     """
@@ -208,7 +238,10 @@ class LossAccumulator:
         self.rollout_count = 0
 
     def add(self, se_data, output_weights, physics_sq=None, se_rollout=None):
-        """Add the (detached) squared errors of one batch, as returned by loss_terms."""
+        """Add the (detached) squared errors of one batch.
+
+        As returned by loss_terms.
+        """
         self.sse_data += (se_data * output_weights).sum().item()
         self.data_count += se_data.numel()
 
@@ -231,9 +264,9 @@ class LossAccumulator:
     def losses(self, lambda_phys, lambda_rollout):
         """Get losses.
 
-        Return (data loss, physics loss, rollout loss, total loss, data loss
-        per output channel). Missing physics or rollout terms are 0; the
-        total loss only includes terms with a positive weight.
+        Return (data loss, physics loss, rollout loss, total loss, data
+        loss per output channel). Missing physics or rollout terms are
+        0; the total loss only includes terms with a positive weight.
         """
         data_loss = (
             np.sqrt(self.sse_data / self.data_count) if self.data_count > 0 else np.nan
@@ -282,10 +315,9 @@ def validate(
 ):
     """Evaluate the model on a validation loader.
 
-    Data loss, physics loss and
-    rollout loss over all batches, the total loss with the training weights,
-    and the unweighted data loss per output. No noise is added and no
-    gradients are computed.
+    Data loss, physics loss and rollout loss over all batches, the total
+    loss with the training weights, and the unweighted data loss per
+    output. No noise is added and no gradients are computed.
 
     Args:
         loader: Validation DataLoader.
@@ -301,8 +333,8 @@ def validate(
         velocity_target: "tendency" or "state".
 
     Returns:
-        (data loss, physics loss, rollout loss, total loss, data loss per
-        output channel).
+        (data loss, physics loss, rollout loss, total loss, data loss
+        per output channel).
 
     Used by: train.
     """
@@ -365,22 +397,24 @@ def train(
     """Train the model selected by `args` (see the description above).
 
     The best model according to the validation total loss is saved to
-    args.checkpoint_dir as <name>.pt together with <name>_metadata.nc; the
-    loss histories are written to
+    args.checkpoint_dir as <name>.pt together with <name>_metadata.nc;
+    the loss histories are written to
     results_dir/training_results/<name>_training_results.npz.
 
     Args:
         train_dataset: TrajectoryWindowDataset of the training split.
-        validation_dataset: TrajectoryWindowDataset of the validation split.
+        validation_dataset: TrajectoryWindowDataset of the validation
+            split.
         device: Compute device.
-        stats_list: Normalization statistics from compute_training_stats.
+        stats_list: Normalization statistics from
+            compute_training_stats.
         args: Settings.
         results_dir: Directory of the training results.
         test_dataset: Test split; only described in the metadata file.
 
     Returns:
-        (validation total losses, training total losses, best model, best
-        validation total loss, validation DataLoader).
+        (validation total losses, training total losses, best model,
+        best validation total loss, validation DataLoader).
 
     Used by: section 5.
     """
@@ -395,7 +429,8 @@ def train(
             f"Note: {model_name}.pt already exists and will be overwritten by this run."
         )
 
-    # Description of the datasets and input channels for the metadata file
+    # Description of the datasets and input channels for the metadata
+    # file
     dataset_description = {
         "train": describe_dataset(train_dataset),
         "validation": describe_dataset(validation_dataset),
@@ -510,7 +545,8 @@ def train(
 
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
-    # Duration of the previous epoch, to decide whether another epoch fits in the time limit
+    # Duration of the previous epoch, to decide whether another epoch
+    # fits in the time limit
     last_epoch_duration_s = 0.0
 
     for epoch in range(args.epochs):
@@ -574,8 +610,9 @@ def train(
 
             batch_loss.backward()
 
-            # Limit the norm of all gradients together, so that single batches
-            # with large (noisy) errors cannot move the weights far
+            # Limit the norm of all gradients together, so that single
+            # batches with large (noisy) errors cannot move the weights
+            # far
             if grad_clip_norm and grad_clip_norm > 0:
                 torch.nn.utils.clip_grad_norm_(
                     model.parameters(), max_norm=grad_clip_norm
@@ -723,7 +760,12 @@ def train(
 def run_training(args, device, train_dataset, val_dataset, test_dataset, stats_list):
     """## 5. Training.
 
-    Trains the configured model (section 3.11) in training mode and prints a summary per epoch. The best checkpoint is written to `MODEL_DIR/<model_name>.pt` with its metadata file, and the loss histories to `TRAINING_RESULTS_DIR/training_results/<model_name>_training_results.npz`. In test mode this cell does nothing.
+    Trains the configured model (section 3.11) in training mode and
+    prints a summary per epoch. The best checkpoint is written to
+    `MODEL_DIR/<model_name>.pt` with its metadata file, and the loss
+    histories to
+    `TRAINING_RESULTS_DIR/training_results/<model_name>_training_results.npz`.
+    In test mode this cell does nothing.
     """
     if RUN_MODE == "train":
         _, train_losses, _, best_val_loss, _ = train(

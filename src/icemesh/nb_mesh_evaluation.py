@@ -11,13 +11,16 @@ from icemesh.nb_targets import height_above_flotation
 
 
 def barycentric_interpolate(node_values, vertex_index, barycentric_weights):
-    """Interpolate node values [N] or [N, F] to evaluation points with barycentric weights.
+    """Interpolate node values [N] or [N, F].
+
+    To evaluation points with barycentric weights.
 
     On the device of `node_values`.
 
     Args:
         node_values: Values at the model nodes.
-        vertex_index: [P, 3] model nodes surrounding every evaluation point.
+        vertex_index: [P, 3] model nodes surrounding every evaluation
+            point.
         barycentric_weights: [P, 3] weights of these nodes.
 
     Returns:
@@ -50,17 +53,21 @@ def barycentric_interpolate(node_values, vertex_index, barycentric_weights):
 
 
 def barycentric_interpolate_time_series(node_values, vertex_index, barycentric_weights):
-    """Interpolate a node time series [T, N, F] to evaluation points, on the CPU.
+    """Interpolate a node time series [T, N, F].
+
+    To evaluation points, on the CPU.
 
     Args:
         node_values: [T, N, F] values at the model nodes.
-        vertex_index: [P, 3] model nodes surrounding every evaluation point.
+        vertex_index: [P, 3] model nodes surrounding every evaluation
+            point.
         barycentric_weights: [P, 3] weights of these nodes.
 
     Returns:
         [T, P, F] values at the evaluation points.
 
-    Used by: evaluate_single_step_trajectory, evaluate_rollout_trajectory.
+    Used by: evaluate_single_step_trajectory,
+    evaluate_rollout_trajectory.
     """
     node_values = node_values.detach().cpu()
 
@@ -81,7 +88,8 @@ def barycentric_interpolate_time_series(node_values, vertex_index, barycentric_w
 def area_weighted_mean(values, point_area_weights):
     """Compute the area-weighted mean.
 
-    Over the first dimension (evaluation points) of `values`, with weights normalized to a sum of one.
+    Over the first dimension (evaluation points) of `values`, with
+    weights normalized to a sum of one.
 
     Used by: calculate_area_weighted_errors.
     """
@@ -100,13 +108,15 @@ def area_weighted_mean(values, point_area_weights):
 
 
 def calculate_area_weighted_errors(prediction, target, point_area_weights):
-    """Compute pointwise and area-weighted errors of one time step [P, F].
+    """Compute pointwise and area-weighted errors.
+
+    Of one time step [P, F].
 
     On the device and in the dtype of the inputs.
 
     Returns:
-        Dictionary with squared_error [P, F], absolute_error [P, F], rmse [F]
-        and mae [F].
+        Dictionary with squared_error [P, F], absolute_error [P, F],
+        rmse [F] and mae [F].
 
     Used by: evaluate_rollout_trajectory.
     """
@@ -123,13 +133,15 @@ def calculate_area_weighted_errors(prediction, target, point_area_weights):
 
 
 def area_weighted_errors_over_points(prediction, target, point_area_weights):
-    """Compute pointwise and area-weighted errors of a time series [T, P, F].
+    """Compute pointwise and area-weighted errors.
+
+    Of a time series [T, P, F].
 
     In float64 on the CPU.
 
     Returns:
-        (squared error [T, P, F], absolute error [T, P, F], area-weighted
-        RMSE [T, F], area-weighted MAE [T, F]).
+        (squared error [T, P, F], absolute error [T, P, F],
+        area-weighted RMSE [T, F], area-weighted MAE [T, F]).
 
     Used by: evaluate_single_step_trajectory, evaluation_metrics.
     """
@@ -166,16 +178,16 @@ def area_weighted_errors_over_points(prediction, target, point_area_weights):
     return squared_error, absolute_error, area_weighted_rmse, area_weighted_mae
 
 
-# Regions of the per-region errors (section 3.12), in this order in the result arrays
+# Regions of the per-region errors (section 3.12), in this order in the
+# result arrays
 EVALUATION_REGIONS = ("grounded", "grounding_line", "floating")
 
 
 def thickness_above_flotation(bed, h):
     """Compute the ice thickness above flotation.
 
-    This is max(h - max(sea level - b, 0) rho_ocean / rho_ice, 0):
-    the part of the ice column that contributes to
-    sea level when it melts.
+    This is max(h - max(sea level - b, 0) rho_ocean / rho_ice, 0): the
+    part of the ice column that contributes to sea level when it melts.
 
     Used by: integrated_ice_quantities.
     """
@@ -185,18 +197,21 @@ def thickness_above_flotation(bed, h):
 
 
 def centreline_grounding_line(h, bed, points, tolerance=1.0):
-    """Return the grounding-line position along the centreline for every time step.
+    """Return the grounding-line position along the centreline.
 
-    These include: the first transition from grounded (HAF > 0) to floating ice when
-    moving in +x along the nodes with the smallest y, linearly interpolated
-    between the two nodes. NaN when the centreline has no such transition.
+    For every time step.
+
+    These include: the first transition from grounded (HAF > 0) to
+    floating ice when moving in +x along the nodes with the smallest y,
+    linearly interpolated between the two nodes. NaN when the centreline
+    has no such transition.
 
     Args:
         h: Thickness [T, P] at the reference nodes.
         bed: Bedrock [T, P] at the reference nodes.
         points: Reference node coordinates [P, 2].
-        tolerance: Distance from the smallest y within which a node belongs
-            to the centreline [m].
+        tolerance: Distance from the smallest y within which a node
+            belongs to the centreline [m].
 
     Returns:
         float64 tensor [T] in metres.
@@ -226,21 +241,25 @@ def centreline_grounding_line(h, bed, points, tolerance=1.0):
 
 
 def integrated_ice_quantities(h, bed, points, point_area_weights):
-    """Compute the integrated quantities of every time step at the reference nodes.
+    """Compute the integrated quantities of every time step.
 
-    These include: volume above flotation (sum of area times thickness above
-    flotation), grounded area (HAF > 0) and the centreline grounding-line
-    position. Volumes and areas refer to the modelled domain.
+    At the reference nodes.
+
+    These include: volume above flotation (sum of area times thickness
+    above flotation), grounded area (HAF > 0) and the centreline
+    grounding-line position. Volumes and areas refer to the modelled
+    domain.
 
     Args:
         h: Thickness [T, P].
         bed: Bedrock [T, P].
         points: Reference node coordinates [P, 2].
-        point_area_weights: Area represented by every reference node [P] in m2.
+        point_area_weights: Area represented by every reference node [P]
+            in m2.
 
     Returns:
-        Dictionary with volume_above_flotation [T] (m3), grounded_area [T]
-        (m2) and grounding_line_x [T] (m), float64.
+        Dictionary with volume_above_flotation [T] (m3), grounded_area
+        [T] (m2) and grounding_line_x [T] (m), float64.
 
     Used by: evaluation_metrics, reference_quantities.
     """
@@ -260,11 +279,14 @@ def integrated_ice_quantities(h, bed, points, point_area_weights):
 
 
 def evaluation_region_masks(h, bed, points, band):
-    """Assign every reference node to one region per time step, from the true state.
+    """Assign every reference node to one region per time step.
 
-    These include: "grounding_line" (within `band` metres of a node of the opposite
-    kind, grounded or floating), "grounded" (HAF > 0, outside the band) and
-    "floating" (outside the band). Without grounding line the band is empty.
+    From the true state.
+
+    These include: "grounding_line" (within `band` metres of a node of
+    the opposite kind, grounded or floating), "grounded" (HAF > 0,
+    outside the band) and "floating" (outside the band). Without
+    grounding line the band is empty.
 
     Args:
         h: True thickness [T, P].
@@ -275,7 +297,8 @@ def evaluation_region_masks(h, bed, points, band):
     Returns:
         Boolean tensor [T, R, P] in the order of EVALUATION_REGIONS.
 
-    Used by: evaluate_single_step_trajectory, evaluate_rollout_trajectory.
+    Used by: evaluate_single_step_trajectory,
+    evaluate_rollout_trajectory.
     """
     points_numpy = points.detach().cpu().double().numpy()
     grounded = (
@@ -290,7 +313,8 @@ def evaluation_region_masks(h, bed, points, band):
         g = grounded[t]
         distance = np.full(g.shape, np.inf)
 
-        # Distance of every node to the nearest node of the opposite kind
+        # Distance of every node to the nearest node of the opposite
+        # kind
         if g.any() and (~g).any():
             distance[g] = cKDTree(points_numpy[~g]).query(points_numpy[g], k=1)[0]
             distance[~g] = cKDTree(points_numpy[g]).query(points_numpy[~g], k=1)[0]
@@ -304,7 +328,9 @@ def evaluation_region_masks(h, bed, points, band):
 
 
 def area_weighted_region_errors(prediction, target, point_area_weights, region_masks):
-    """Compute the area-weighted RMSE and MAE per time step, region and channel.
+    """Compute the area-weighted RMSE and MAE.
+
+    Per time step, region and channel.
 
     Regions without nodes in a time step give NaN.
 
@@ -337,10 +363,12 @@ def area_weighted_region_errors(prediction, target, point_area_weights, region_m
 def evaluation_metrics(
     prediction, target, bed, points, point_area_weights, region_masks
 ):
-    """Compute the comparison metrics of predicted states against the true states at the reference nodes.
+    """Compute the comparison metrics.
 
-    These include: area-weighted RMSE and MAE of u, v, h over
-    the whole domain and per region, and the integrated quantities of the
+    Of predicted states against the true states at the reference nodes.
+
+    These include: area-weighted RMSE and MAE of u, v, h over the whole
+    domain and per region, and the integrated quantities of the
     predicted thickness. Used in the same way for the model, the
     interpolation floor and the baselines, so that all are comparable.
 
@@ -354,10 +382,11 @@ def evaluation_metrics(
 
     Returns:
         Dictionary with rmse_x_area_interp and mae_x_area_interp [T, 3],
-        rmse_x_region and mae_x_region [T, R, 3], volume_above_flotation,
-        grounded_area and grounding_line_x [T].
+        rmse_x_region and mae_x_region [T, R, 3],
+        volume_above_flotation, grounded_area and grounding_line_x [T].
 
-    Used by: evaluate_single_step_trajectory, evaluate_rollout_trajectory.
+    Used by: evaluate_single_step_trajectory,
+    evaluate_rollout_trajectory.
     """
     prediction = prediction.detach().cpu().double()
     target = target.detach().cpu().double()
@@ -383,14 +412,15 @@ def evaluation_metrics(
 def reference_quantities(target, bed, points, point_area_weights, region_masks):
     """Give the reference quantities.
 
-    Return the true integrated quantities and the area of every region per
-    time step, for comparison with evaluation_metrics.
+    Return the true integrated quantities and the area of every region
+    per time step, for comparison with evaluation_metrics.
 
     Returns:
         Dictionary with volume_above_flotation, grounded_area,
         grounding_line_x [T], region_area [T, R] (m2) and region_names.
 
-    Used by: evaluate_single_step_trajectory, evaluate_rollout_trajectory.
+    Used by: evaluate_single_step_trajectory,
+    evaluate_rollout_trajectory.
     """
     weights = point_area_weights.detach().cpu().double()
 
@@ -404,9 +434,10 @@ def reference_quantities(target, bed, points, point_area_weights, region_masks):
 def constant_tendency_states(current, previous, steps=None):
     """Return the constant-tendency baseline.
 
-    This is the last observed change current - previous is continued. Without `steps` one step ahead
-    (current + change, per time step); with `steps` the rollout
-    current + k * change for k = 1 ... steps. Negative thickness is set to 0.
+    This is the last observed change current - previous is continued.
+    Without `steps` one step ahead (current + change, per time step);
+    with `steps` the rollout current + k * change for k = 1 ... steps.
+    Negative thickness is set to 0.
 
     Args:
         current: States u, v, h ([T, N, 3], or [N, 3] with steps).
@@ -416,7 +447,8 @@ def constant_tendency_states(current, previous, steps=None):
     Returns:
         [T, N, 3] or [steps, N, 3].
 
-    Used by: evaluate_single_step_trajectory, evaluate_rollout_trajectory.
+    Used by: evaluate_single_step_trajectory,
+    evaluate_rollout_trajectory.
     """
     change = current - previous
 

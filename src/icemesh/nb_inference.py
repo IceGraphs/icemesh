@@ -1,10 +1,31 @@
 """### 3.13 Single-step and rollout evaluation.
 
-**Single-step** (`evaluate_single_step_trajectory`). Every sample of a test trajectory is predicted from its true input state: one prediction of `y`, and the next state from the prediction (forward Euler, or the velocities themselves for `velocity_target = "state"`). Five untimed warm-up passes precede the measurements; the runtime of every step includes the forward pass, the unnormalization and the state update, with CUDA synchronization before and after.
+**Single-step** (`evaluate_single_step_trajectory`). Every sample of a
+test trajectory is predicted from its true input state: one prediction
+of `y`, and the next state from the prediction (forward Euler, or the
+velocities themselves for `velocity_target = "state"`). Five untimed
+warm-up passes precede the measurements; the runtime of every step
+includes the forward pass, the unnormalization and the state update,
+with CUDA synchronization before and after.
 
-**Rollout** (`evaluate_rollout_trajectory`). Starting from the input history of the first sample, the model is applied to its own predictions until the end of the trajectory. After every step the next input snapshot is built as during training (section 3.6): predicted `u`, `v`, `h`, the prescribed forcing of the next step, recomputed surface, HAF and melt input. Errors are stored at every step, together with a grounding-line diagnostic `s - h - b`, which is zero on grounded ice and positive on floating ice, and the mass-balance residual of the predicted and the true step. Trajectories with fewer than two samples are skipped.
+**Rollout** (`evaluate_rollout_trajectory`). Starting from the input
+history of the first sample, the model is applied to its own predictions
+until the end of the trajectory. After every step the next input
+snapshot is built as during training (section 3.6): predicted `u`, `v`,
+`h`, the prescribed forcing of the next step, recomputed surface, HAF
+and melt input. Errors are stored at every step, together with a
+grounding-line diagnostic `s - h - b`, which is zero on grounded ice and
+positive on floating ice, and the mass-balance residual of the predicted
+and the true step. Trajectories with fewer than two samples are skipped.
 
-Both functions evaluate the errors at the original regular nodes (section 3.12), add the interpolation floor, the baselines (single-step: persistence and constant tendency; rollout: constant tendency), the errors per region and the integrated quantities, and return the result dictionary plus the total, mean and standard deviation of the runtime per step. `evaluate_models` runs one of them for every checkpoint and test trajectory, writes one result file per pair and prints the runtimes. The contents of the result files are listed in section 6.
+Both functions evaluate the errors at the original regular nodes
+(section 3.12), add the interpolation floor, the baselines (single-step:
+persistence and constant tendency; rollout: constant tendency), the
+errors per region and the integrated quantities, and return the result
+dictionary plus the total, mean and standard deviation of the runtime
+per step. `evaluate_models` runs one of them for every checkpoint and
+test trajectory, writes one result file per pair and prints the
+runtimes. The contents of the result files are listed in section 6.
 """
 
 import time
@@ -53,19 +74,21 @@ def evaluate_single_step_trajectory(
 ):
     """Evaluate a single step trajectory.
 
-    Evaluate one model on every sample of a test trajectory with one-step
-    predictions from the true input states (see the description above).
+    Evaluate one model on every sample of a test trajectory with
+    one-step predictions from the true input states (see the description
+    above).
 
     Args:
         trajectory_path: Path of the test trajectory.
         run_name: Label of the model; the model results are stored under
             this key.
         context: Context of prepare_model_for_inference.
-        evaluation: EVALUATION settings (reference_dir, grounding_line_band).
+        evaluation: EVALUATION settings (reference_dir,
+            grounding_line_band).
 
     Returns:
-        (results, total runtime, mean runtime per step, standard deviation of
-        the runtime per step).
+        (results, total runtime, mean runtime per step, standard
+        deviation of the runtime per step).
 
     Used by: section 6.1 (through evaluate_models).
     """
@@ -78,7 +101,8 @@ def evaluate_single_step_trajectory(
     stats_cpu = context["stats_cpu"]
     velocity_target = velocity_target_mode(context["args"])
 
-    # Test samples with the history length and settings of the checkpoint
+    # Test samples with the history length and settings of the
+    # checkpoint
     test_dataset, _ = load_trajectory_for_model(
         trajectory_path, context["past_steps"], context["args"]
     )
@@ -115,7 +139,8 @@ def evaluate_single_step_trajectory(
         [sample.future_states[:, 0, :].cpu() for sample in test_dataset], dim=0
     )  # [T, N, 3]
 
-    # Static mesh of the trajectory and the evaluation map to the original regular nodes
+    # Static mesh of the trajectory and the evaluation map to the
+    # original regular nodes
     mesh_pos = test_dataset[0].mesh_pos.detach().cpu()
     face = face_to_triangle_matrix(test_dataset[0].face)
 
@@ -177,7 +202,8 @@ def evaluate_single_step_trajectory(
 
             start_time = time.perf_counter()
 
-            # Prediction, unnormalization and state update are timed together
+            # Prediction, unnormalization and state update are timed
+            # together
             y_hat_norm = predict(model, data, stats)
             y_hat = unnormalize(y_hat_norm, stats["mean_y"], stats["std_y"])
             x_hat = next_state_from_prediction(
@@ -219,7 +245,8 @@ def evaluate_single_step_trajectory(
         dtype=x_hat_interp.dtype
     )
 
-    # Normalization after interpolation (equivalent, because normalization is affine)
+    # Normalization after interpolation (equivalent, because
+    # normalization is affine)
     y_hat_norm_interp = normalize(y_hat_interp, stats_cpu["mean_y"], stats_cpu["std_y"])
     y_norm_interp = normalize(gt_y_interp, stats_cpu["mean_y"], stats_cpu["std_y"])
     x_hat_norm_interp = normalize(
@@ -229,7 +256,8 @@ def evaluate_single_step_trajectory(
         gt_x_next_interp, stats_cpu["mean_x"][:3], stats_cpu["std_x"][:3]
     )
 
-    # Pointwise and area-weighted errors: normalized y, normalized and physical next state
+    # Pointwise and area-weighted errors: normalized y, normalized and
+    # physical next state
     (
         se_y_norm_interp,
         ae_y_norm_interp,
@@ -252,7 +280,8 @@ def evaluate_single_step_trajectory(
         )
     )
 
-    # Regions and integrated quantities from the true next state at the regular nodes
+    # Regions and integrated quantities from the true next state at the
+    # regular nodes
     reference_bed = reference["x"][:, :, -1, BED_IDX].double()
     reference_next = gt_x_next_interp.double()
     region_masks = evaluation_region_masks(
@@ -277,8 +306,9 @@ def evaluate_single_step_trajectory(
             node_values, vertex_index, barycentric_weights
         )
 
-    # Model-free comparisons, computed on the model mesh and interpolated like the predictions:
-    # interpolation floor (true next state), persistence (current state) and constant tendency
+    # Model-free comparisons, computed on the model mesh and
+    # interpolated like the predictions: interpolation floor (true next
+    # state), persistence (current state) and constant tendency
     x_now = gt_x[:, :, :3]
     x_previous = torch.empty_like(x_now)
     x_previous[1:] = x_now[:-1]
@@ -330,7 +360,8 @@ def evaluate_single_step_trajectory(
         "mae_x_norm_area_interp": mae_x_norm_area_interp,
         "rmse_x_area_interp": rmse_x_area_interp,
         "mae_x_area_interp": mae_x_area_interp,
-        # Errors per region and integrated quantities of the predicted next state
+        # Errors per region and integrated quantities of the predicted
+        # next state
         "rmse_x_region": model_metrics["rmse_x_region"],
         "mae_x_region": model_metrics["mae_x_region"],
         "volume_above_flotation": model_metrics["volume_above_flotation"],
@@ -350,18 +381,21 @@ def evaluate_single_step_trajectory(
 
 
 def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=None):
-    """Evaluate one model autoregressively over a complete test trajectory (see the description above).
+    """Evaluate one model autoregressively.
+
+    Over a complete test trajectory (see the description above).
 
     Args:
         trajectory_path: Path of the test trajectory.
         run_name: Label of the model (progress messages).
         context: Context of prepare_model_for_inference.
-        evaluation: EVALUATION settings (reference_dir, grounding_line_band).
+        evaluation: EVALUATION settings (reference_dir,
+            grounding_line_band).
 
     Returns:
-        (results, total runtime, mean runtime per step, standard deviation of
-        the runtime per step), or None when the trajectory has fewer than two
-        samples.
+        (results, total runtime, mean runtime per step, standard
+        deviation of the runtime per step), or None when the trajectory
+        has fewer than two samples.
 
     Used by: section 6.2 (through evaluate_models).
     """
@@ -376,7 +410,8 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
 
     mean_state_x, std_state_x = stats["mean_x"][:3], stats["std_x"][:3]
 
-    # Test samples with the history length and settings of the checkpoint
+    # Test samples with the history length and settings of the
+    # checkpoint
     samples, _ = load_trajectory_for_model(
         trajectory_path, context["past_steps"], context["args"]
     )
@@ -415,7 +450,8 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     face = face_to_triangle_matrix(first_sample.face)
     mesh_pos = first_sample.mesh_pos.detach().cpu()
 
-    # Evaluation map to the original regular nodes, on the compute device
+    # Evaluation map to the original regular nodes, on the compute
+    # device
     evaluation_map = evaluation_reference_map(
         mesh_pos=mesh_pos, face=face, reference=reference
     )
@@ -471,7 +507,8 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
         ):
             current_sample = samples[timestep]
 
-            # Mesh and melt attributes of the current sample with the predicted input history
+            # Mesh and melt attributes of the current sample with the
+            # predicted input history
             rollout_data = current_sample.clone().to(device)
             rollout_data.x = rollout_x
 
@@ -482,7 +519,8 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
 
             start_time = time.perf_counter()
 
-            # Prediction, unnormalization and state update are timed together
+            # Prediction, unnormalization and state update are timed
+            # together
             y_pred_norm = predict(model, rollout_data, stats)
             y_pred = unnormalize(y_pred_norm, stats["mean_y"], stats["std_y"])
             x_tp1 = next_state_from_prediction(x_t, y_pred[:, :3], dt, velocity_target)
@@ -513,7 +551,8 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
                 rollout_x[:, -1, :], x_tp1, future_forcing, rollout_data
             )
 
-            # Grounding-line diagnostic s - h - b on the model mesh (zero on grounded ice)
+            # Grounding-line diagnostic s - h - b on the model mesh
+            # (zero on grounded ice)
             bed = next_snapshot[:, BED_IDX]
             h_pred = x_tp1[:, H_IDX]
             h_gt = x_tp1_gt[:, H_IDX]
@@ -521,7 +560,8 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
             grounding_line = ice_surface(bed, h_pred) - h_pred - bed
             grounding_line_gt = ice_surface(bed, h_gt) - h_gt - bed
 
-            # Predictions at the original regular nodes; the ground truth exists there exactly
+            # Predictions at the original regular nodes; the ground
+            # truth exists there exactly
             x_tp1_interp = interpolate(x_tp1)
             y_pred_interp = interpolate(y_pred)
             grounding_line_interp = interpolate(grounding_line)
@@ -541,13 +581,15 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
                 ice_surface(reference_bed, reference_h) - reference_h - reference_bed
             )
 
-            # Normalization after interpolation (equivalent, because normalization is affine)
+            # Normalization after interpolation (equivalent, because
+            # normalization is affine)
             y_pred_norm_interp = normalize(
                 y_pred_interp, stats["mean_y"], stats["std_y"]
             )
             y_gt_norm_interp = normalize(y_gt_interp, stats["mean_y"], stats["std_y"])
 
-            # Pointwise and area-weighted errors: physical and normalized state and target
+            # Pointwise and area-weighted errors: physical and
+            # normalized state and target
             x_errors = calculate_area_weighted_errors(
                 x_tp1_interp, x_tp1_gt_interp, point_area_weights
             )
@@ -563,8 +605,9 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
                 y_pred_norm_interp, y_gt_norm_interp, point_area_weights
             )
 
-            # Mass-balance residual (continuity equation) of the predicted step and of the
-            # true step on the model mesh, both with the stored basal melt of the step
+            # Mass-balance residual (continuity equation) of the
+            # predicted step and of the true step on the model mesh,
+            # both with the stored basal melt of the step
             x_t_gt = current_sample.x[:, -1, :3].to(device)
             true_data = current_sample.clone().to(device)
             residual = continuity_residual(
@@ -653,7 +696,8 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
         "filtered_timesteps": timesteps,
     }
 
-    # Regions and integrated quantities from the true state after every step
+    # Regions and integrated quantities from the true state after every
+    # step
     steps = results["x_t_next_interp"].shape[0]
     reference_bed = reference["x"][:steps, :, -1, BED_IDX].double()
     reference_next = results["x_t_next_gt_interp"].double()
@@ -693,8 +737,9 @@ def evaluate_rollout_trajectory(trajectory_path, run_name, context, evaluation=N
     ):
         results[key] = model_metrics[key]
 
-    # Constant tendency: the last change before the start is continued (without
-    # history frames: the first true step, which makes its first step exact)
+    # Constant tendency: the last change before the start is continued
+    # (without history frames: the first true step, which makes its
+    # first step exact)
     x_start = first_sample.x[:, -1, :3].detach().cpu()
 
     if first_sample.x.shape[1] > 1:
@@ -739,8 +784,8 @@ def evaluate_models(
             evaluate_rollout_trajectory.
         output_dir: Directory of the result files.
         suffix: File-name suffix ("single_step" or "rollout").
-        result_type: Value of the result_type attribute ("single_step" or
-            "rollout").
+        result_type: Value of the result_type attribute ("single_step"
+            or "rollout").
         test_filepaths: Paths of the test trajectories.
         args: Current settings (fallback values, see
             prepare_model_for_inference).
@@ -775,7 +820,8 @@ def evaluate_models(
                 trajectory_path, run_name, context, evaluation
             )
 
-            # Trajectories without enough samples for a rollout are skipped
+            # Trajectories without enough samples for a rollout are
+            # skipped
             if outcome is None:
                 continue
 
@@ -819,56 +865,126 @@ def evaluate_models(
 def run_evaluation(args, result_type, test_filepaths):
     """## 6. Testing.
 
-    Every checkpoint in `SINGLE_STEP_MODELS` and `ROLLOUT_MODELS` is evaluated on every test trajectory of section 4.2. Each checkpoint is rebuilt from its own metadata file (settings and normalization statistics), so models with different architectures, history lengths or training data can be compared on the same trajectories. One result file is written per checkpoint and trajectory; all files assume that the mesh is static within a trajectory.
+    Every checkpoint in `SINGLE_STEP_MODELS` and `ROLLOUT_MODELS` is
+    evaluated on every test trajectory of section 4.2. Each checkpoint
+    is rebuilt from its own metadata file (settings and normalization
+    statistics), so models with different architectures, history lengths
+    or training data can be compared on the same trajectories. One
+    result file is written per checkpoint and trajectory; all files
+    assume that the mesh is static within a trajectory.
 
-    **Single-step result file** (`.../predictions/single_step/<model>__<trajectory>_single_step.nc`). T is the number of samples, N the number of model-mesh nodes, P the number of original regular nodes and F the number of input channels.
+    **Single-step result file**
+    (`.../predictions/single_step/<model>__<trajectory>_single_step.nc`).
+    T is the number of samples, N the number of model-mesh nodes, P the
+    number of original regular nodes and F the number of input channels.
 
     | Variable | Shape | Content |
     |---|---|---|
     | `mesh__mesh_pos`, `mesh__face` | [N, 2], [faces, 3] | model mesh |
-    | `gt__y` | [T, N, 3] | true target on the model mesh (physical units) |
+    | `gt__y` | [T, N, 3] | true target on the model mesh (physical
+    units) |
     | `gt__x` | [T, N, F] | true current input snapshot |
     | `gt__gt_x_next` | [T, N, 3] | true next state `u`, `v`, `h` |
-    | `interp_*` | | evaluation map: points, containing triangle, vertices, barycentric weights, area weights, total area, outside mask |
-    | `reference_mesh_pos`, `reference_face` | [P, 2], [faces, 3] | original regular mesh |
-    | `<label>__y_hat`, `<label>__y_hat_norm` | [T, N, 3] | predicted target (physical, normalized) |
-    | `<label>__y_norm` | [T, N, 3] | true target, normalized with the statistics of this model |
-    | `<label>__x_hat`, `<label>__x_hat_norm`, `<label>__x_norm` | [T, N, 3] | predicted next state (physical, normalized) and normalized true current state |
-    | `<label>__y_hat_interp`, `<label>__y_hat_norm_interp`, `<label>__y_gt_interp` | [T, P, 3] | predicted and true target at the regular nodes |
-    | `<label>__x_hat_interp`, `<label>__x_hat_norm_interp`, `<label>__x_gt_next_interp` | [T, P, 3] | predicted and true next state at the regular nodes |
-    | `<label>__se_*_interp`, `<label>__ae_*_interp` | [T, P, 3] | pointwise squared and absolute errors (`y_norm`, `x_norm`, `x`) |
-    | `<label>__rmse_*_area_interp`, `<label>__mae_*_area_interp` | [T, 3] | area-weighted RMSE and MAE per sample and channel |
-    | `<label>__test_time`, `<label>__test_time_per_step`, `<label>__mean_test_time_per_step`, `<label>__std_test_time_per_step` | | runtimes in seconds |
-    | `<label>__rmse_x_region`, `<label>__mae_x_region` | [T, 3, 3] | area-weighted RMSE and MAE of the next state per sample, region (grounded, grounding line, floating) and channel |
-    | `<label>__volume_above_flotation`, `<label>__grounded_area`, `<label>__grounding_line_x` | [T] | integrated quantities of the predicted next state (m³, m², m) |
-    | `reference__volume_above_flotation`, `reference__grounded_area`, `reference__grounding_line_x` | [T] | the same quantities of the true next state |
+    | `interp_*` | | evaluation map: points, containing triangle,
+    vertices, barycentric weights, area weights, total area, outside
+    mask |
+    | `reference_mesh_pos`, `reference_face` | [P, 2], [faces, 3] |
+    original regular mesh |
+    | `<label>__y_hat`, `<label>__y_hat_norm` | [T, N, 3] | predicted
+    target (physical, normalized) |
+    | `<label>__y_norm` | [T, N, 3] | true target, normalized with the
+    statistics of this model |
+    | `<label>__x_hat`, `<label>__x_hat_norm`, `<label>__x_norm` |
+    [T, N, 3] | predicted next state (physical, normalized) and
+    normalized true current state |
+    | `<label>__y_hat_interp`, `<label>__y_hat_norm_interp`,
+    `<label>__y_gt_interp` | [T, P, 3] | predicted and true target at
+    the regular nodes |
+    | `<label>__x_hat_interp`, `<label>__x_hat_norm_interp`,
+    `<label>__x_gt_next_interp` | [T, P, 3] | predicted and true next
+    state at the regular nodes |
+    | `<label>__se_*_interp`, `<label>__ae_*_interp` | [T, P, 3] |
+    pointwise squared and absolute errors (`y_norm`, `x_norm`, `x`) |
+    | `<label>__rmse_*_area_interp`, `<label>__mae_*_area_interp` |
+    [T, 3] | area-weighted RMSE and MAE per sample and channel |
+    | `<label>__test_time`, `<label>__test_time_per_step`,
+    `<label>__mean_test_time_per_step`,
+    `<label>__std_test_time_per_step` | | runtimes in seconds |
+    | `<label>__rmse_x_region`, `<label>__mae_x_region` | [T, 3, 3] |
+    area-weighted RMSE and MAE of the next state per sample, region
+    (grounded, grounding line, floating) and channel |
+    | `<label>__volume_above_flotation`, `<label>__grounded_area`,
+    `<label>__grounding_line_x` | [T] | integrated quantities of the
+    predicted next state (m³, m², m) |
+    | `reference__volume_above_flotation`, `reference__grounded_area`,
+    `reference__grounding_line_x` | [T] | the same quantities of the
+    true next state |
     | `reference__region_area` | [T, 3] | area of every region (m²) |
-    | `interpolation_floor__*`, `persistence__*`, `constant_tendency__*` | | the metrics of the floor and the two baselines: `rmse_x_area_interp`, `mae_x_area_interp` [T, 3], `rmse_x_region`, `mae_x_region` [T, 3, 3], `volume_above_flotation`, `grounded_area`, `grounding_line_x` [T] |
+    | `interpolation_floor__*`, `persistence__*`, `constant_tendency__*`
+    | | the metrics of the floor and the two baselines:
+    `rmse_x_area_interp`, `mae_x_area_interp` [T, 3], `rmse_x_region`,
+    `mae_x_region` [T, 3, 3], `volume_above_flotation`, `grounded_area`,
+    `grounding_line_x` [T] |
 
-    Attributes: `attribute__gt__trajectory_name`, `attribute__test_mesh_type` (regular or irregular), `attribute__reference_trajectory`, `json__reference__region_names`, `attribute__interp_num_points`, `attribute__interp_sampling_method`, `attribute__<label>__num_params`, `attribute__<label>__model_name`, `attribute__<label>__trajectory_name`.
+    Attributes: `attribute__gt__trajectory_name`,
+        `attribute__test_mesh_type` (regular or irregular),
+        `attribute__reference_trajectory`,
+        `json__reference__region_names`, `attribute__interp_num_points`,
+        `attribute__interp_sampling_method`,
+        `attribute__<label>__num_params`,
+        `attribute__<label>__model_name`,
+        `attribute__<label>__trajectory_name`.
 
-    **Rollout result file** (`.../predictions/rollout/<model>__<trajectory>_rollout.nc`). S = T - 1 is the number of rollout steps.
+    **Rollout result file**
+    (`.../predictions/rollout/<model>__<trajectory>_rollout.nc`). S = T
+    - 1 is the number of rollout steps.
 
     | Variable | Shape | Content |
     |---|---|---|
     | `x_init`, `y_init` | [N, 3] | true initial state and target |
-    | `x_t_next`, `x_t_next_gt` | [S, N, 3] | predicted and true state after every step |
-    | `y_pred`, `y_pred_norm`, `y_gt`, `y_gt_norm` | [S, N, 3] | predicted and one-step true target (physical, normalized) |
-    | `se_y_norm`, `se_x_norm`, `ae_y`, `ae_x` | [S, N, 3] | squared errors (normalized) and absolute errors (physical) on the model mesh |
-    | `grounding_line`, `grounding_line_gt` | [S, N] | `s - h - b` from the predicted and the true thickness |
-    | `*_interp` | [S, P, ·] | the same fields and errors at the original regular nodes |
-    | `rmse_x_area_interp`, `rmse_y_area_interp`, `rmse_x_norm_area_interp`, `rmse_y_norm_area_interp`, `mae_x_area_interp`, `mae_y_area_interp` | [S, 3] | area-weighted metrics per step and channel |
-    | `interp_*`, `reference_mesh_pos`, `reference_face` | | evaluation map and original regular mesh |
+    | `x_t_next`, `x_t_next_gt` | [S, N, 3] | predicted and true state
+    after every step |
+    | `y_pred`, `y_pred_norm`, `y_gt`, `y_gt_norm` | [S, N, 3] |
+    predicted and one-step true target (physical, normalized) |
+    | `se_y_norm`, `se_x_norm`, `ae_y`, `ae_x` | [S, N, 3] | squared
+    errors (normalized) and absolute errors (physical) on the model mesh
+    |
+    | `grounding_line`, `grounding_line_gt` | [S, N] | `s - h - b` from
+    the predicted and the true thickness |
+    | `*_interp` | [S, P, ·] | the same fields and errors at the
+    original regular nodes |
+    | `rmse_x_area_interp`, `rmse_y_area_interp`,
+    `rmse_x_norm_area_interp`, `rmse_y_norm_area_interp`,
+    `mae_x_area_interp`, `mae_y_area_interp` | [S, 3] | area-weighted
+    metrics per step and channel |
+    | `interp_*`, `reference_mesh_pos`, `reference_face` | | evaluation
+    map and original regular mesh |
     | `edge_index`, `face`, `mesh_pos` | | model mesh |
     | `physical_time` | [S] | simulated time after every step in years |
-    | `test_time`, `test_time_per_step`, `mean_test_time_per_step`, `std_test_time_per_step` | | runtimes in seconds |
-    | `rmse_x_region`, `mae_x_region` | [S, 3, 3] | area-weighted RMSE and MAE of the state per step, region (grounded, grounding line, floating) and channel |
-    | `volume_above_flotation`, `grounded_area`, `grounding_line_x` | [S] | integrated quantities of the predicted state (m³, m², m) |
-    | `reference__volume_above_flotation`, `reference__grounded_area`, `reference__grounding_line_x`, `reference__region_area` | [S], [S, 3] | the same quantities of the true state and the area of every region |
-    | `interpolation_floor__*`, `constant_tendency__*` | | the metrics of the floor and the constant-tendency baseline (same names and shapes as above) |
-    | `mass_residual_rms`, `mass_residual_rms_gt` | [S] | area-weighted RMS of the continuity-equation residual of the predicted and the true step (m/yr) |
+    | `test_time`, `test_time_per_step`, `mean_test_time_per_step`,
+    `std_test_time_per_step` | | runtimes in seconds |
+    | `rmse_x_region`, `mae_x_region` | [S, 3, 3] | area-weighted RMSE
+    and MAE of the state per step, region (grounded, grounding line,
+    floating) and channel |
+    | `volume_above_flotation`, `grounded_area`, `grounding_line_x` |
+    [S] | integrated quantities of the predicted state (m³, m², m) |
+    | `reference__volume_above_flotation`, `reference__grounded_area`,
+    `reference__grounding_line_x`, `reference__region_area` | [S],
+    [S, 3] | the same quantities of the true state and the area of every
+    region |
+    | `interpolation_floor__*`, `constant_tendency__*` | | the metrics
+    of the floor and the constant-tendency baseline (same names and
+    shapes as above) |
+    | `mass_residual_rms`, `mass_residual_rms_gt` | [S] | area-weighted
+    RMS of the continuity-equation residual of the predicted and the
+    true step (m/yr) |
 
-    Attributes: `attribute__dt`, `attribute__num_trainable_params`, `attribute__model_name`, `attribute__trajectory_name`, `attribute__filtered_timesteps`, `attribute__test_mesh_type`, `attribute__reference_trajectory`, `json__reference__region_names`, `attribute__interp_num_points`, `attribute__interp_sampling_method`.
+    Attributes: `attribute__dt`, `attribute__num_trainable_params`,
+        `attribute__model_name`, `attribute__trajectory_name`,
+        `attribute__filtered_timesteps`, `attribute__test_mesh_type`,
+        `attribute__reference_trajectory`,
+        `json__reference__region_names`, `attribute__interp_num_points`,
+        `attribute__interp_sampling_method`.
     """
     match result_type:
         case "single_step":

@@ -1,16 +1,28 @@
 r"""### 3.5 Mesh operators and continuity residual.
 
-The physics loss evaluates the residual of the ice-thickness continuity equation at every node:
+The physics loss evaluates the residual of the ice-thickness continuity
+equation at every node:
 
-$$
-r = \frac{\partial h}{\partial t} + \frac{\partial (uh)}{\partial x} + \frac{\partial (vh)}{\partial y} - \left(\mathrm{SMB} - \mathrm{basal\ melt}\right)
-$$
+$$ r = \frac{\partial h}{\partial t} + \frac{\partial (uh)}{\partial x}
++ \frac{\partial (vh)}{\partial y} - \left(\mathrm{SMB} - \mathrm{basal\
+melt}\right) $$
 
-The flux derivatives are constant per triangle (linear barycentric interpolation of the nodal values) and are averaged to the nodes with the triangle areas as weights. The residual is scaled by the standard deviation of the `dh/dt` target only; no mean is subtracted, because the residual itself must go to zero.
+The flux derivatives are constant per triangle (linear barycentric
+interpolation of the nodal values) and are averaged to the nodes with
+the triangle areas as weights. The residual is scaled by the standard
+deviation of the `dh/dt` target only; no mean is subtracted, because the
+residual itself must go to zero.
 
-The flux uses the predicted next state, so the predicted velocities are constrained as well as `dh/dt`. The basal melt is the melt of the step t → t+1, stored per sample as `data.basal_melt` (section 3.7); it is never a model input.
+The flux uses the predicted next state, so the predicted velocities are
+constrained as well as `dh/dt`. The basal melt is the melt of the step t
+→ t+1, stored per sample as `data.basal_melt` (section 3.7); it is never
+a model input.
 
-Kori-ULB data does not satisfy the discrete continuity equation exactly (yearly forward differences, a different spatial discretization, the grounding line). `physics_loss_floor` computes the physics loss of the true targets; the physics loss of a model should approach this floor, not fall far below it.
+Kori-ULB data does not satisfy the discrete continuity equation exactly
+(yearly forward differences, a different spatial discretization, the
+grounding line). `physics_loss_floor` computes the physics loss of the
+true targets; the physics loss of a model should approach this floor,
+not fall far below it.
 """
 
 import numpy as np
@@ -30,7 +42,8 @@ def compute_triangle_gradients(mesh_pos, face, nodal_field, eps=1e-12):
     Args:
         mesh_pos: Node coordinates [num_nodes, 2].
         face: Triangle connectivity [num_triangles, 3].
-        nodal_field: Scalar field [num_nodes] or fields [num_nodes, num_features].
+        nodal_field: Scalar field [num_nodes] or fields [num_nodes,
+            num_features].
         eps: Minimum absolute determinant (degenerate triangles).
 
     Returns:
@@ -128,8 +141,8 @@ def compute_triangle_gradients(mesh_pos, face, nodal_field, eps=1e-12):
 def compute_triangle_areas(mesh_pos, face, eps=1e-12):
     """Compute the absolute area of every triangle.
 
-    Compute the absolute area of every triangle of a two-dimensional mesh and
-    raise an error for degenerate triangles (area < eps).
+    Compute the absolute area of every triangle of a two-dimensional
+    mesh and raise an error for degenerate triangles (area < eps).
 
     Args:
         mesh_pos: Node coordinates [num_nodes, 2].
@@ -173,7 +186,8 @@ def compute_triangle_areas(mesh_pos, face, eps=1e-12):
     edge_01 = triangle_positions[:, 1, :] - triangle_positions[:, 0, :]
     edge_02 = triangle_positions[:, 2, :] - triangle_positions[:, 0, :]
 
-    # The absolute two-dimensional cross product equals twice the triangle area
+    # The absolute two-dimensional cross product equals twice the
+    # triangle area
     twice_signed_area = edge_01[:, 0] * edge_02[:, 1] - edge_01[:, 1] * edge_02[:, 0]
     triangle_areas = 0.5 * twice_signed_area.abs()
 
@@ -193,14 +207,16 @@ def average_triangle_values_to_nodes(
     """Transfer triangle values to the nodes.
 
     Transfer triangle values to the nodes by averaging over all incident
-    triangles, weighted by area when `triangle_areas` is given and equally
-    otherwise. Nodes without incident triangles receive zero.
+    triangles, weighted by area when `triangle_areas` is given and
+    equally otherwise. Nodes without incident triangles receive zero.
 
     Args:
         num_nodes: Number of graph nodes.
         face: Triangle connectivity [num_triangles, 3].
-        tri_values: Triangle values [num_triangles] or [num_triangles, num_features].
-        triangle_areas: Optional areas [num_triangles] or [num_triangles, 1].
+        tri_values: Triangle values [num_triangles] or [num_triangles,
+            num_features].
+        triangle_areas: Optional areas [num_triangles] or
+            [num_triangles, 1].
         eps: Minimum denominator.
 
     Returns:
@@ -273,7 +289,8 @@ def average_triangle_values_to_nodes(
 
     weighted_values = tri_values_2d * weights
 
-    # Every triangle contributes its value and weight to each of its vertices
+    # Every triangle contributes its value and weight to each of its
+    # vertices
     for vertex_index in range(3):
         node_indices = face[:, vertex_index]
         node_sum.index_add_(0, node_indices, weighted_values)
@@ -287,22 +304,24 @@ def average_triangle_values_to_nodes(
 def continuity_residual(data, dhdt, next_state=None):
     """Compute the residual of the ice-thickness continuity equation.
 
-    Compute the residual of the ice-thickness continuity equation at every node:
+    Compute the residual of the ice-thickness continuity equation at
+    every node:
         r = dh/dt + d(uh)/dx + d(vh)/dy - (SMB - basal melt)
 
     Args:
         data: Sample or batch with x, face, mesh_pos and (newer files)
             basal_melt.
         dhdt: Thickness rate in physical units [num_nodes].
-        next_state: Optional [num_nodes, 3] u, v, h at t+1 in physical units.
-            When given, the flux uses this (predicted) next state, so the
-            predicted velocities enter the residual. Without it, the flux uses
-            the current input time step.
+        next_state: Optional [num_nodes, 3] u, v, h at t+1 in physical
+            units. When given, the flux uses this (predicted) next
+            state, so the predicted velocities enter the residual.
+            Without it, the flux uses the current input time step.
 
     Returns:
         Residual [num_nodes] in m/yr.
 
-    Used by: loss_terms, physics_loss_floor, evaluate_rollout_trajectory.
+    Used by: loss_terms, physics_loss_floor,
+    evaluate_rollout_trajectory.
     """
     x_t = data.x[:, -1, :]
 
@@ -344,9 +363,9 @@ def physics_loss_floor(loader, device, std_vec_y):
     """Compute the physics RMSE.
 
     Compute the physics RMSE of the true dh/dt targets, scaled like the
-    physics loss. The flux uses the true next state, as the physics loss uses
-    the predicted next state. A model can only push the physics loss below
-    this floor by moving away from the true dh/dt.
+    physics loss. The flux uses the true next state, as the physics loss
+    uses the predicted next state. A model can only push the physics
+    loss below this floor by moving away from the true dh/dt.
 
     Returns:
         RMSE as a float, or NaN for an empty loader.

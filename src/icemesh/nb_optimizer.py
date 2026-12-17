@@ -1,13 +1,19 @@
 """### 3.9 Optimizer and learning-rate scheduler.
 
-`build_optimizer` creates the optimizer from `args.opt` with `args.lr` and `args.weight_decay`, and the scheduler from `args.opt_scheduler`. Only parameters with `requires_grad=True` are optimized.
+`build_optimizer` creates the optimizer from `args.opt` with `args.lr`
+and `args.weight_decay`, and the scheduler from `args.opt_scheduler`.
+Only parameters with `requires_grad=True` are optimized.
 
 | `opt_scheduler` | Behavior | Settings |
 |---|---|---|
-| `"none"` | constant learning rate | – |
-| `"step"` | multiply by `opt_decay_rate` every `opt_decay_step` epochs | `opt_decay_step`, `opt_decay_rate` |
-| `"cos"` | cosine decay to `min_lr` over `opt_restart` epochs (default: `epochs`) | `opt_restart`, `min_lr` |
-| `"plateau"` | multiply by `opt_decay_rate` when the validation total loss has not improved by at least `opt_threshold` for `opt_decay_step` epochs | `opt_decay_rate`, `opt_decay_step`, `opt_threshold`, `min_lr` |
+| `"none"` | constant learning rate | - |
+| `"step"` | multiply by `opt_decay_rate` every `opt_decay_step` epochs
+| `opt_decay_step`, `opt_decay_rate` |
+| `"cos"` | cosine decay to `min_lr` over `opt_restart` epochs (default:
+`epochs`) | `opt_restart`, `min_lr` |
+| `"plateau"` | multiply by `opt_decay_rate` when the validation total
+loss has not improved by at least `opt_threshold` for `opt_decay_step`
+epochs | `opt_decay_rate`, `opt_decay_step`, `opt_threshold`, `min_lr` |
 
 The scheduler steps once per epoch, after validation.
 """
@@ -16,7 +22,10 @@ import torch.optim as optim
 
 
 def build_optimizer(args, params):
-    """Construct the optimizer and the optional learning-rate scheduler (see the table above).
+    """Construct the optimizer.
+
+    Also construct the optional learning-rate scheduler (see the table
+    above).
 
     SGD uses a momentum of 0.95.
 

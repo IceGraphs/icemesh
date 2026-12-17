@@ -1,6 +1,10 @@
 """### 3.1.a Constants.
 
-**Feature layout.** The first eight channels of a node feature vector are the physical fields below, in this order. The same positions are used in `data.x` and in the `fields` variable of the trajectory files. The rollouts overwrite channels by position, so the order is fixed. Categorical one-hot channels follow the physical fields (section 3.2).
+**Feature layout.** The first eight channels of a node feature vector
+are the physical fields below, in this order. The same positions are
+used in `data.x` and in the `fields` variable of the trajectory files.
+The rollouts overwrite channels by position, so the order is fixed.
+Categorical one-hot channels follow the physical fields (section 3.2).
 
 | Index | Constant | Field | Unit |
 |---|---|---|---|
@@ -10,13 +14,17 @@
 | 3 | `BED_IDX` | bedrock elevation | m |
 | 4 | `SURFACE_IDX` | surface elevation | m |
 | 5 | `SMB_IDX` | surface mass balance of the step t → t+1 | m/yr |
-| 6 | `MELT_IDX` | basal-melt input of the step t → t+1 (section 3.4) | – or m/yr |
+| 6 | `MELT_IDX` | basal-melt input of the step t → t+1 (section 3.4) |
+- or m/yr |
 | 7 | `HAF_IDX` | height above flotation | m |
 
-The physical constants are those of Kori-ULB (`par.rho`, `par.rhow`). They are used to recompute the surface elevation and the height above flotation from the thickness.
+The physical constants are those of Kori-ULB (`par.rho`, `par.rhow`).
+They are used to recompute the surface elevation and the height above
+flotation from the thickness.
 """
 
-# Channel positions of the physical fields in data.x and in the `fields` variable
+# Channel positions of the physical fields in data.x and in the `fields`
+# variable
 U_IDX = 0  # depth-averaged velocity in x [m/yr]
 V_IDX = 1  # depth-averaged velocity in y [m/yr]
 H_IDX = 2  # ice thickness [m]
@@ -51,7 +59,8 @@ SEA_LEVEL = 0.0  # sea level [m]
 # Basal-melt input of the model (args.melt_input)
 MELT_INPUT_CODES = {"forcing": 0, "field": 1}
 
-# Older name of an input mode, still accepted in settings and checkpoints
+# Older name of an input mode, still accepted in settings and
+# checkpoints
 MELT_INPUT_ALIASES = {"parameter": "forcing"}
 
 # Input per node (data.melt_input_code): the melt forcing itself, or the
@@ -59,7 +68,8 @@ MELT_INPUT_ALIASES = {"parameter": "forcing"}
 MELT_LAW_CODES = {"forcing": 0, "mismip": 1, "quadratic_tdeep": 2}
 
 # Ocean profile of the quadratic T_deep law: Kori-ULB values of
-# KoriULB_tdeep_seeds.m. A file can override them with ocean_profile_json.
+# KoriULB_tdeep_seeds.m. A file can override them with
+# ocean_profile_json.
 DEFAULT_OCEAN_PROFILE = {
     "surface_temperature": -1.9,  # ocean temperature at sea level [degC]
     "surface_salinity": 33.8,  # salinity at sea level [psu]

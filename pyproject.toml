@@ -106,7 +106,7 @@ extend-exclude = ["docs"]
 
 [tool.ruff.lint]
 # Core pycodestyle, Pyflakes, import sorting, pyupgrade, bugbear, and docstrings.
-select = ["E4", "E7", "E9", "F", "I", "UP", "B", "D"]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "D", "W505"]
 ignore = [
     # Focus docstrings on classes and functions without requiring boilerplate.
     "D100", # Missing module docstring
@@ -115,6 +115,7 @@ ignore = [
     "D107", # Missing docstring in `__init__`
 ]
 pydocstyle.convention = "google"
+pycodestyle.max-doc-length = 72
 
 [tool.ruff.lint.isort]
 known-first-party = ["icemesh"]

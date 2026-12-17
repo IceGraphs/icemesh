@@ -10,13 +10,16 @@ from icemesh.nb_trajectory_files import load_trajectory_for_model
 
 
 def face_to_triangle_matrix(face):
-    """Return triangle connectivity as a CPU long tensor [num_triangles, 3].
+    """Return triangle connectivity.
+
+    As a CPU long tensor [num_triangles, 3].
 
     From either the PyG layout [3, num_triangles] or [num_triangles, 3].
 
-    Used by: evaluation_triangle_areas, create_reference_node_barycentric_map,
-    load_reference_trajectory, evaluation_map_results,
-    evaluate_single_step_trajectory, evaluate_rollout_trajectory.
+    Used by: evaluation_triangle_areas,
+    create_reference_node_barycentric_map, load_reference_trajectory,
+    evaluation_map_results, evaluate_single_step_trajectory,
+    evaluate_rollout_trajectory.
     """
     face = face.detach().cpu().long()
 
@@ -37,10 +40,12 @@ def face_to_triangle_matrix(face):
 
 
 def evaluation_triangle_areas(mesh_pos, face):
-    """Compute the area of every triangle in float64 on the CPU for the evaluation weights.
+    """Compute the area of every triangle.
 
-    Unlike compute_triangle_areas (physics loss), no
-    error is raised for degenerate triangles.
+    Returned in float64 on the CPU for the evaluation weights.
+
+    Unlike compute_triangle_areas (physics loss), no error is raised for
+    degenerate triangles.
 
     Returns:
         (connectivity [num_triangles, 3], areas [num_triangles]).
@@ -66,7 +71,8 @@ def evaluation_triangle_areas(mesh_pos, face):
 def calculate_nodal_area_weights(mesh_pos, face):
     """Compute the area represented by every node.
 
-    Each triangle contributes one third of its area to each of its three vertices.
+    Each triangle contributes one third of its area to each of its three
+    vertices.
 
     Returns:
         float64 tensor [num_nodes].
@@ -91,18 +97,21 @@ def calculate_nodal_area_weights(mesh_pos, face):
 def create_reference_node_barycentric_map(
     model_mesh_pos, model_face, reference_mesh_pos, reference_face
 ):
-    """Map the nodes of the original regular mesh onto the mesh used by the model.
+    """Create a barycentric map.
 
-    For every reference node, find the containing triangle of the
-    model mesh and its barycentric interpolation weights. Reference nodes
-    outside the model triangulation (tiny boundary differences after MMG2D
-    remeshing) use the nearest model node. The area weights are computed from
-    the original regular mesh.
+    Map the nodes of the original regular mesh onto the mesh used by
+    the model.
+
+    For every reference node, find the containing triangle of the model
+    mesh and its barycentric interpolation weights. Reference nodes
+    outside the model triangulation (tiny boundary differences after
+    MMG2D remeshing) use the nearest model node. The area weights are
+    computed from the original regular mesh.
 
     Returns:
-        Evaluation map with the keys points, triangle_index, vertex_index,
-        barycentric_weights, point_area_weights, total_domain_area,
-        num_points, sampling_method and outside_mask.
+        Evaluation map with the keys points, triangle_index,
+        vertex_index, barycentric_weights, point_area_weights,
+        total_domain_area, num_points, sampling_method and outside_mask.
 
     Used by: evaluation_reference_map.
     """
@@ -110,7 +119,8 @@ def create_reference_node_barycentric_map(
     reference_mesh_pos = reference_mesh_pos.detach().cpu().to(torch.float64)
     model_face = face_to_triangle_matrix(model_face)
 
-    # Triangle of the model mesh that contains every reference node (-1: outside)
+    # Triangle of the model mesh that contains every reference node (-1:
+    # outside)
     triangulation = mtri.Triangulation(
         model_mesh_pos[:, 0].numpy(),
         model_mesh_pos[:, 1].numpy(),
@@ -193,9 +203,10 @@ def create_reference_node_barycentric_map(
 def create_identity_reference_map(mesh_pos, face):
     """Return the identity evaluation map.
 
-    Return the identity evaluation map for a model mesh that already is the
-    original regular mesh (same keys as create_reference_node_barycentric_map;
-    every node interpolates from itself with weight 1).
+    Return the identity evaluation map for a model mesh that already is
+    the original regular mesh (same keys as
+    create_reference_node_barycentric_map; every node interpolates from
+    itself with weight 1).
 
     Used by: evaluation_reference_map.
     """
@@ -227,18 +238,19 @@ def create_identity_reference_map(mesh_pos, face):
 def load_reference_trajectory(
     trajectory_path, samples, past_steps, model_args, reference_dir=None
 ):
-    """Return the regular trajectory that serves as the evaluation reference.
+    """Return the trajectory that serves as the evaluation reference.
 
-    A test file on an irregular mesh names its regular source file in the
-    global attribute `reference_trajectory` (a file name, resolved in
-    `reference_dir`, by default the folder of the test file, or an absolute
-    path). The reference is loaded with the same settings as the test file,
-    and its samples must have the same start times. Without the attribute
-    the test samples themselves are the reference.
+    A test file on an irregular mesh names its regular source file in
+    the global attribute `reference_trajectory` (a file name, resolved
+    in `reference_dir`, by default the folder of the test file, or an
+    absolute path). The reference is loaded with the same settings as
+    the test file, and its samples must have the same start times.
+    Without the attribute the test samples themselves are the reference.
 
     Args:
         trajectory_path: Path of the test trajectory.
-        samples: Test samples of the trajectory (load_trajectory_for_model).
+        samples: Test samples of the trajectory
+            (load_trajectory_for_model).
         past_steps: History length of the model.
         model_args: Settings of the model.
         reference_dir: Folder of the reference files, or None.
@@ -248,7 +260,8 @@ def load_reference_trajectory(
         (float64), face [T, 3], x [S, P, H, F], y [S, P, 3] and
         future_states [S, P, K, 3].
 
-    Used by: evaluate_single_step_trajectory, evaluate_rollout_trajectory.
+    Used by: evaluate_single_step_trajectory,
+    evaluate_rollout_trajectory.
     """
     trajectory_path = Path(trajectory_path)
 
@@ -305,9 +318,11 @@ def load_reference_trajectory(
 def evaluation_reference_map(mesh_pos, face, reference):
     """Map the model mesh to the original regular nodes.
 
-    This includes barycentric interpolation for a remeshed trajectory, the identity for a regular one.
+    This includes barycentric interpolation for a remeshed trajectory,
+    the identity for a regular one.
 
-    Used by: evaluate_single_step_trajectory, evaluate_rollout_trajectory.
+    Used by: evaluate_single_step_trajectory,
+    evaluate_rollout_trajectory.
     """
     if reference["is_remeshed"]:
         return create_reference_node_barycentric_map(
@@ -321,12 +336,14 @@ def evaluation_reference_map(mesh_pos, face, reference):
 
 
 def evaluation_map_results(evaluation_map, reference):
-    """Return the entries of a result file that describe the evaluation points.
+    """Return the results that describe the evaluation points.
 
-    This includes the evaluation map (interp_* keys), the original regular reference mesh,
-    the mesh type of the test trajectory and the reference file name.
+    This includes the evaluation map (interp_* keys), the original
+    regular reference mesh, the mesh type of the test trajectory and the
+    reference file name.
 
-    Used by: evaluate_single_step_trajectory, evaluate_rollout_trajectory.
+    Used by: evaluate_single_step_trajectory,
+    evaluate_rollout_trajectory.
     """
     return {
         "interp_points": evaluation_map["points"],

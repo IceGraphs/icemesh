@@ -1,4 +1,4 @@
-"""Methods for converting WAVI spinup (grid) datasets to torch mesh datasets."""
+"""Methods for converting WAVI spinup (grid) datasets to torch mesh."""
 
 from pathlib import Path
 import numpy as np
@@ -18,17 +18,17 @@ def _grid_to_mesh(
 ):
     """Converts regular 2D grid data into unstructured mesh data.
 
-    Performs Delaunay triangulation on the grid points and flattens all 2D fields
-    into 1D tensors suitable for GNNs. Optionally computes one-hot node-type
-    encodings for boundary-condition information.
+    Performs Delaunay triangulation on the grid points and flattens all
+    2D fields into 1D tensors suitable for GNNs. Optionally computes
+    one-hot node-type encodings for boundary-condition information.
 
     Args:
         model_config: Settings for optional node-type encodings.
         ds: WAVI snapshot with grid coordinates and velocity fields.
 
     Returns:
-        Tuple containing mesh geometry, flattened feature tensors, and optionally
-        node_type_oh if model_config.use_node_types=True.
+        Tuple containing mesh geometry, flattened feature tensors, and
+        optionally node_type_oh if model_config.use_node_types=True.
     """
     # Mesh generation
     # Create coordinate grid and flatten to list of points (N = H * W)
@@ -81,18 +81,20 @@ def _triangles_to_edges(triangles: torch.Tensor) -> torch.Tensor:
     """Extract unique undirected edges from mesh triangles.
 
     Args:
-        triangles: Tensor of shape [Num_Triangles, 3] containing node indices.
+        triangles: Tensor of shape [Num_Triangles, 3] containing node
+        indices.
 
     Returns:
-        edge_index: Tensor of shape [2, Num_Edges], sorted lexicographically.
-                    Format matches PyTorch Geometric standards.
+        edge_index: Tensor of shape [2, Num_Edges], sorted
+        lexicographically. Format matches PyTorch Geometric standards.
     """
     edge_set = set()
 
     # Iterate over every triangle (i, j, k) and extract unique edges
     for tri in triangles.numpy().tolist():
         i, j, k = tri
-        # Sort node pairs (i, j) to ensure undirected uniqueness (0,1 is same as 1,0)
+        # Sort node pairs (i, j) to ensure undirected uniqueness (0,1
+        # is same as 1,0)
         edge_set.update(
             [
                 tuple(sorted((i, j))),
@@ -117,11 +119,16 @@ def _build_bundled_dataset(
     model_config: ModelConfig,
     simulation_dir: Path,
 ):
-    """Parses a directory of time-series HDF5 files into a list of PyTorch Geometric Data objects.
+    """Parses a directory of time-series HDF5 files.
 
-    Can structure data as single-step transitions or multi-step time bundles.
-    Optionally appends one-hot node-type encodings to node features. When enabled,
-    node-type channels are included in x but excluded from derivative targets y.
+    Outputs a list of PyTorch Geometric Data objects.
+
+    Can structure data as single-step transitions or multi-step time
+    bundles.
+
+    Optionally appends one-hot node-type encodings to node features.
+    When enabled, node-type channels are included in x but excluded from
+    derivative targets y.
 
     Args:
         model_config: model configuration parameters.
@@ -136,14 +143,16 @@ def _build_bundled_dataset(
     dataset = []
 
     # Sequential parsing loop
-    # First, load every file individually and build the graph snapshot for that timestamp.
+    # First, load every file individually and build the graph snapshot
+    # for that timestamp.
     for i in tqdm(
         range(timesteps), desc=f"  Parsing {simulation_dir.name[:15]}...", leave=False
     ):
         file_path = simulation_dir / wavi_filenames[i]
 
         with xr.open_dataset(file_path, engine="h5netcdf", phony_dims="access") as ds:
-            # Note that this dataset has unnamed dimensions and no coordinates.
+            # Note that this dataset has unnamed dimensions and no
+            # coordinates.
             # These should be replaced by the two 2D arrays 'x' and 'y'
             ds = ds.rename_vars(
                 {"x": "cx", "y": "cy"}
@@ -176,10 +185,12 @@ def _build_bundled_dataset(
             edge_index = _triangles_to_edges(triangles)
 
             # Feature assembly
-            # Stack all node features into a single matrix X of shape [Num_Nodes, Num_Features]
+            # Stack all node features into a single matrix X of shape
+            # [Num_Nodes, Num_Features]
             feature_tensors = [velocity, velocity_surface, velocity_bed]
 
-            # Order the variables to add to the feature tensors (for comparison with existing code).
+            # Order the variables to add to the feature tensors (for
+            # comparison with existing code).
             # TODO(tvl) replace by iterating over all da variables (?)
             vars = [
                 "h",
@@ -209,9 +220,6 @@ def _build_bundled_dataset(
                 feature_tensors.append(
                     torch.tensor(ds[v].data.flatten()).float().unsqueeze(-1)
                 )
-            # for _, variable in ds.data_vars.items():
-            #     if variable.shape == ds["param_gt"].shape:
-            #         feature_tensors.append(torch.tensor(variable.data.flatten()).float().unsqueeze(-1))
 
             # Add the one-hot node encoding.
             if model_config.use_node_types:
@@ -220,7 +228,8 @@ def _build_bundled_dataset(
             x = torch.cat(feature_tensors, dim=-1)
 
             # Edge attributes
-            # Calculate relative position (u_ij) and distance (norm) for edges
+            # Calculate relative position (u_ij) and distance (norm) for
+            # edges.
             u_i = points[edge_index[0]]  # source node pos
             u_j = points[edge_index[1]]  # target node pos
             u_ij = u_i - u_j  # relative vector
@@ -240,7 +249,8 @@ def _build_bundled_dataset(
             )
             dataset.append(data)
 
-    # Dataset construction loop with targets and inputs depending on history size.
+    # Dataset construction loop with targets and inputs depending on
+    # history size.
     bundled_dataset = []
 
     if model_config.history_size == 0:
@@ -273,7 +283,8 @@ def _build_bundled_dataset(
             data.trajectory_id = simulation_dir.name
             bundled_dataset.append(data)
 
-        # Last element has no target (cannot calculate future derivative)
+        # Last element has no target (cannot calculate future
+        # derivative)
         last = dataset[-1]
         last.x = last.x.unsqueeze(1)
         last.y = None
@@ -325,11 +336,14 @@ def wavi_to_mesh(
     config: Config,
     wavi_simulation: str = "",
 ):
-    """Convert WAVI simulations to PyTorch Geometric datasets and save them.
+    """Convert WAVI simulations to PyTorch Geometric datasets.
+
+    Also save them.
 
     Args:
         config: Input and output paths and mesh dataset settings.
-        wavi_simulation: Name of one simulation, or an empty string to convert all simulations.
+        wavi_simulation: Name of one simulation, or an empty string to
+        convert all simulations.
     """
     # Get a list of valid simulation directories
     wavi_dir = config.data.root_dir / config.data.wavi_outputs_subdir
@@ -371,7 +385,8 @@ def read_pt_file(config: Config, mesh_filename: str):
 
     Args:
         config: Configuration containing the mesh output directory.
-        mesh_filename: File name relative to the mesh output directory, or an absolute path.
+        mesh_filename: File name relative to the mesh output directory,
+        or an absolute path.
     """
     # Load path to the saved dataset
     output_dir = config.data.root_dir / config.data.mesh_subdir
