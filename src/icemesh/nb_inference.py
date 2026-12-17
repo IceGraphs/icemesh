@@ -15,6 +15,8 @@ from torch_geometric.loader import DataLoader
 from tqdm import tqdm
 from icemesh.nb_configuration import EVALUATION
 from icemesh.nb_configuration import MODEL_DIR
+from icemesh.nb_configuration import ROLLOUT_MODELS
+from icemesh.nb_configuration import SINGLE_STEP_MODELS
 from icemesh.nb_configuration import TESTING_RESULTS_DIR
 from icemesh.nb_constants import BED_IDX
 from icemesh.nb_constants import H_IDX
@@ -814,7 +816,7 @@ def evaluate_models(
         print(f"Number of trajectories: {len(trajectory_runtimes)}")
 
 
-def run_evaluation(args, models_to_test, result_type, test_filepaths):
+def run_evaluation(args, result_type, test_filepaths):
     """## 6. Testing.
 
     Every checkpoint in `SINGLE_STEP_MODELS` and `ROLLOUT_MODELS` is evaluated on every test trajectory of section 4.2. Each checkpoint is rebuilt from its own metadata file (settings and normalization statistics), so models with different architectures, history lengths or training data can be compared on the same trajectories. One result file is written per checkpoint and trajectory; all files assume that the mesh is static within a trajectory.
@@ -871,8 +873,10 @@ def run_evaluation(args, models_to_test, result_type, test_filepaths):
     match result_type:
         case "single_step":
             evaluate_trajectory = evaluate_single_step_trajectory
+            models_to_test = SINGLE_STEP_MODELS
         case "rollout":
             evaluate_trajectory = evaluate_rollout_trajectory
+            models_to_test = ROLLOUT_MODELS
         case _:
             raise ValueError(
                 f"Unknown result_type {result_type} (expected: single_step, rollout)"
