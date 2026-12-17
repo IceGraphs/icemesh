@@ -35,7 +35,7 @@ from icemesh.nb_constants import MELT_IDX
 from icemesh.nb_constants import SMB_IDX
 from icemesh.nb_constants import U_IDX
 from icemesh.nb_constants import V_IDX
-from icemesh.nb_utilities import objectview
+from icemesh.utilities import objectview
 
 
 def _model_metadata_path(model_dir, checkpoint_file):

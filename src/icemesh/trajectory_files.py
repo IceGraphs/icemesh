@@ -116,13 +116,13 @@ import torch
 import xarray as xr
 from torch_geometric.data import Data
 from tqdm import tqdm
-from icemesh.nb_basal_melt import DEFAULT_OCEAN_PROFILE
-from icemesh.nb_basal_melt import _melt_forcing_attribute
-from icemesh.nb_basal_melt import _melt_input_mode
-from icemesh.nb_basal_melt import _melt_input_values
-from icemesh.nb_basal_melt import _mismip_melt
-from icemesh.nb_basal_melt import _ocean_profile_from_attributes
-from icemesh.nb_basal_melt import _quadratic_tdeep_melt
+from icemesh.basal_melt import DEFAULT_OCEAN_PROFILE
+from icemesh.basal_melt import _melt_forcing_attribute
+from icemesh.basal_melt import _melt_input_mode
+from icemesh.basal_melt import _melt_input_values
+from icemesh.basal_melt import _mismip_melt
+from icemesh.basal_melt import _ocean_profile_from_attributes
+from icemesh.basal_melt import _quadratic_tdeep_melt
 from icemesh.nb_constants import BED_IDX
 from icemesh.nb_constants import FORCING_CHANNELS
 from icemesh.nb_constants import H_IDX
@@ -130,9 +130,9 @@ from icemesh.nb_constants import HAF_IDX
 from icemesh.nb_constants import MELT_IDX
 from icemesh.nb_constants import MELT_LAW_CODES
 from icemesh.nb_constants import STATE_CHANNELS
-from icemesh.nb_node_encoding import _encoding_block_of
-from icemesh.nb_node_encoding import _selected_parameterizations
-from icemesh.nb_targets import _velocity_target_mode
+from icemesh.node_encoding import _encoding_block_of
+from icemesh.node_encoding import _selected_parameterizations
+from icemesh.targets import _velocity_target_mode
 
 # Variables of a trajectory_sequence file: (number of dimensions,
 # "integer" or "number")

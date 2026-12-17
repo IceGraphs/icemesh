@@ -7,7 +7,7 @@ from icemesh.nb_constants import H_IDX
 from icemesh.nb_constants import RHO_ICE
 from icemesh.nb_constants import RHO_OCEAN
 from icemesh.nb_constants import SEA_LEVEL
-from icemesh.nb_targets import _height_above_flotation
+from icemesh.targets import _height_above_flotation
 
 
 def _barycentric_interpolate(node_values, vertex_index, barycentric_weights):

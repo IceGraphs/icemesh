@@ -6,7 +6,7 @@ import netCDF4
 import numpy as np
 import torch
 from scipy.spatial import cKDTree
-from icemesh.nb_trajectory_files import _load_trajectory_for_model
+from icemesh.trajectory_files import _load_trajectory_for_model
 
 
 def _face_to_triangle_matrix(face):

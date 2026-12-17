@@ -34,6 +34,18 @@ from pathlib import Path
 import torch
 from torch_geometric.loader import DataLoader
 from tqdm import tqdm
+from icemesh.file_io import _make_result_filename
+from icemesh.file_io import _save_results_to_netcdf
+from icemesh.mesh_evaluation import _area_weighted_errors_over_points
+from icemesh.mesh_evaluation import _area_weighted_rms
+from icemesh.mesh_evaluation import _barycentric_interpolate
+from icemesh.mesh_evaluation import _barycentric_interpolate_time_series
+from icemesh.mesh_evaluation import _calculate_area_weighted_errors
+from icemesh.mesh_evaluation import _constant_tendency_states
+from icemesh.mesh_evaluation import _evaluation_metrics
+from icemesh.mesh_evaluation import _evaluation_region_masks
+from icemesh.mesh_evaluation import _reference_quantities
+from icemesh.mesh_operators import _continuity_residual
 from icemesh.nb_configuration import EVALUATION
 from icemesh.nb_configuration import MODEL_DIR
 from icemesh.nb_configuration import ROLLOUT_MODELS
@@ -41,32 +53,20 @@ from icemesh.nb_configuration import SINGLE_STEP_MODELS
 from icemesh.nb_configuration import TESTING_RESULTS_DIR
 from icemesh.nb_constants import BED_IDX
 from icemesh.nb_constants import H_IDX
-from icemesh.nb_file_io import _make_result_filename
-from icemesh.nb_file_io import _save_results_to_netcdf
-from icemesh.nb_mesh_evaluation import _area_weighted_errors_over_points
-from icemesh.nb_mesh_evaluation import _area_weighted_rms
-from icemesh.nb_mesh_evaluation import _barycentric_interpolate
-from icemesh.nb_mesh_evaluation import _barycentric_interpolate_time_series
-from icemesh.nb_mesh_evaluation import _calculate_area_weighted_errors
-from icemesh.nb_mesh_evaluation import _constant_tendency_states
-from icemesh.nb_mesh_evaluation import _evaluation_metrics
-from icemesh.nb_mesh_evaluation import _evaluation_region_masks
-from icemesh.nb_mesh_evaluation import _reference_quantities
-from icemesh.nb_mesh_operators import _continuity_residual
-from icemesh.nb_normalization import _normalize
-from icemesh.nb_normalization import _unnormalize
-from icemesh.nb_reference_map import _calculate_nodal_area_weights
-from icemesh.nb_reference_map import _evaluation_map_results
-from icemesh.nb_reference_map import _evaluation_reference_map
-from icemesh.nb_reference_map import _face_to_triangle_matrix
-from icemesh.nb_reference_map import _load_reference_trajectory
-from icemesh.nb_targets import _ice_surface
-from icemesh.nb_targets import _next_input_snapshot
-from icemesh.nb_targets import _next_state_from_prediction
-from icemesh.nb_targets import _predict
-from icemesh.nb_targets import _velocity_target_mode
-from icemesh.nb_testing import _prepare_model_for_inference
-from icemesh.nb_trajectory_files import _load_trajectory_for_model
+from icemesh.normalization import _normalize
+from icemesh.normalization import _unnormalize
+from icemesh.reference_map import _calculate_nodal_area_weights
+from icemesh.reference_map import _evaluation_map_results
+from icemesh.reference_map import _evaluation_reference_map
+from icemesh.reference_map import _face_to_triangle_matrix
+from icemesh.reference_map import _load_reference_trajectory
+from icemesh.targets import _ice_surface
+from icemesh.targets import _next_input_snapshot
+from icemesh.targets import _next_state_from_prediction
+from icemesh.targets import _predict
+from icemesh.targets import _velocity_target_mode
+from icemesh.testing import _prepare_model_for_inference
+from icemesh.trajectory_files import _load_trajectory_for_model
 
 
 def _evaluate_single_step_trajectory(

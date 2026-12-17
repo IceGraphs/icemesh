@@ -85,16 +85,16 @@ within the Windows limit of 255 characters.
 from pathlib import Path
 import numpy as np
 import torch
-from icemesh.nb_metadata import _load_model_args
-from icemesh.nb_metadata import _load_model_stats
-from icemesh.nb_model_architecture import _choose_model
-from icemesh.nb_node_encoding import _check_encoding_channels
-from icemesh.nb_node_encoding import _encoding_layout_for_model
-from icemesh.nb_node_encoding import _match_encodings_to_data
-from icemesh.nb_node_encoding import _num_encoding_channels
-from icemesh.nb_normalization import _stats_to_device
-from icemesh.nb_trajectory_files import _load_trajectory_for_model
-from icemesh.nb_utilities import _resolve_device
+from icemesh.metadata import _load_model_args
+from icemesh.metadata import _load_model_stats
+from icemesh.model_architecture import _choose_model
+from icemesh.node_encoding import _check_encoding_channels
+from icemesh.node_encoding import _encoding_layout_for_model
+from icemesh.node_encoding import _match_encodings_to_data
+from icemesh.node_encoding import _num_encoding_channels
+from icemesh.normalization import _stats_to_device
+from icemesh.trajectory_files import _load_trajectory_for_model
+from icemesh.utilities import _resolve_device
 
 
 def _resolve_model_past_steps(model_args, fallback_past_steps):

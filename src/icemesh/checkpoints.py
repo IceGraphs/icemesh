@@ -12,7 +12,7 @@ overwrites the earlier one; such runs need their own `model_name`.
 """
 
 import re
-from icemesh.nb_node_encoding import _encode_parameterizations
+from icemesh.node_encoding import _encode_parameterizations
 
 
 def _make_model_name(args):

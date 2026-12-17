@@ -9,8 +9,8 @@ converts and checks `CONFIG`.
 import random
 import numpy as np
 import torch
-from icemesh.nb_basal_melt import _melt_input_mode
-from icemesh.nb_targets import _velocity_target_mode
+from icemesh.basal_melt import _melt_input_mode
+from icemesh.targets import _velocity_target_mode
 
 
 class objectview:

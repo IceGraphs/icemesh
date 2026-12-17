@@ -2,9 +2,9 @@
 
 import logging
 from icemesh.config import Config
-from icemesh.nb_data_preparation import prepare_data
-from icemesh.nb_inference import run_evaluation
-from icemesh.nb_training import run_training
+from icemesh.data_preparation import prepare_data
+from icemesh.inference import run_evaluation
+from icemesh.training import run_training
 from icemesh.wavi_to_mesh import read_pt_file
 from icemesh.wavi_to_mesh import wavi_to_mesh
 

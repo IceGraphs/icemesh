@@ -51,7 +51,7 @@ measures the accumulated error in typical one-step changes.
 import copy
 import numpy as np
 import torch
-from icemesh.nb_basal_melt import _update_melt_input
+from icemesh.basal_melt import _update_melt_input
 from icemesh.nb_constants import BED_IDX
 from icemesh.nb_constants import H_IDX
 from icemesh.nb_constants import HAF_IDX
@@ -63,7 +63,7 @@ from icemesh.nb_constants import SMB_IDX
 from icemesh.nb_constants import SURFACE_IDX
 from icemesh.nb_constants import U_IDX
 from icemesh.nb_constants import V_IDX
-from icemesh.nb_normalization import _unnormalize
+from icemesh.normalization import _unnormalize
 
 VELOCITY_TARGETS = ("tendency", "state")
 

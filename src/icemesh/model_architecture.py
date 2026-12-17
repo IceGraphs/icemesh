@@ -39,10 +39,10 @@ from torch.nn import Linear
 from torch.nn import ReLU
 from torch.nn import Sequential
 from torch_geometric.nn import MessagePassing
-from icemesh.nb_node_encoding import _node_encoding_blocks
-from icemesh.nb_node_encoding import _node_input_dim
-from icemesh.nb_normalization import _normalize
-from icemesh.nb_normalization import _normalize_node_features
+from icemesh.node_encoding import _node_encoding_blocks
+from icemesh.node_encoding import _node_input_dim
+from icemesh.normalization import _normalize
+from icemesh.normalization import _normalize_node_features
 
 
 def _build_mlp(in_dim, hidden_dim, out_dim, num_layers, use_layernorm=True):

@@ -1,7 +1,8 @@
 """## 4. Data preparation."""
 
 from pathlib import Path
-from icemesh.nb_checkpoints import _checkpoint_name
+from icemesh.checkpoints import _checkpoint_name
+from icemesh.model_architecture import _choose_model
 from icemesh.nb_configuration import CONFIG
 from icemesh.nb_configuration import DATASET_DIR
 from icemesh.nb_configuration import DATASET_PATTERN
@@ -11,18 +12,17 @@ from icemesh.nb_configuration import SEED
 from icemesh.nb_configuration import SPLIT
 from icemesh.nb_configuration import TESTING_RESULTS_DIR
 from icemesh.nb_configuration import TRAINING_RESULTS_DIR
-from icemesh.nb_model_architecture import _choose_model
-from icemesh.nb_node_encoding import _check_encoding_channels
-from icemesh.nb_node_encoding import _num_encoding_channels
-from icemesh.nb_training import _compute_training_stats
-from icemesh.nb_trajectory_files import _configure_parameterizations
-from icemesh.nb_trajectory_files import _dataset_time_step
-from icemesh.nb_trajectory_files import _load_split
-from icemesh.nb_trajectory_files import _resolve_data_split
-from icemesh.nb_trajectory_files import _test_mode_files
-from icemesh.nb_utilities import _prepare_args
-from icemesh.nb_utilities import _resolve_device
-from icemesh.nb_utilities import _set_seed
+from icemesh.node_encoding import _check_encoding_channels
+from icemesh.node_encoding import _num_encoding_channels
+from icemesh.training import _compute_training_stats
+from icemesh.trajectory_files import _configure_parameterizations
+from icemesh.trajectory_files import _dataset_time_step
+from icemesh.trajectory_files import _load_split
+from icemesh.trajectory_files import _resolve_data_split
+from icemesh.trajectory_files import _test_mode_files
+from icemesh.utilities import _prepare_args
+from icemesh.utilities import _resolve_device
+from icemesh.utilities import _set_seed
 
 
 def _check_settings():

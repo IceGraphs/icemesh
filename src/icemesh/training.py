@@ -66,28 +66,28 @@ import numpy as np
 import torch
 from torch_geometric.loader import DataLoader
 from tqdm import tqdm
-from icemesh.nb_checkpoints import _checkpoint_name
+from icemesh.checkpoints import _checkpoint_name
+from icemesh.mesh_operators import _continuity_residual
+from icemesh.mesh_operators import _physics_loss_floor
+from icemesh.metadata import _describe_dataset
+from icemesh.metadata import _input_feature_names
+from icemesh.metadata import _model_metadata_path
+from icemesh.metadata import _save_model_metadata
+from icemesh.model_architecture import _choose_model
 from icemesh.nb_configuration import RUN_MODE
 from icemesh.nb_configuration import TRAINING_RESULTS_DIR
 from icemesh.nb_constants import STATE_CHANNELS
-from icemesh.nb_mesh_operators import _continuity_residual
-from icemesh.nb_mesh_operators import _physics_loss_floor
-from icemesh.nb_metadata import _describe_dataset
-from icemesh.nb_metadata import _input_feature_names
-from icemesh.nb_metadata import _model_metadata_path
-from icemesh.nb_metadata import _save_model_metadata
-from icemesh.nb_model_architecture import _choose_model
-from icemesh.nb_normalization import _compute_stats
-from icemesh.nb_normalization import _normalize
-from icemesh.nb_normalization import _stats_to_device
-from icemesh.nb_normalization import _unnormalize
-from icemesh.nb_optimizer import _build_optimizer
-from icemesh.nb_targets import _add_training_noise
-from icemesh.nb_targets import _next_state_from_prediction
-from icemesh.nb_targets import _predict
-from icemesh.nb_targets import _rollout_squared_errors
-from icemesh.nb_targets import _velocity_step_std
-from icemesh.nb_targets import _velocity_target_mode
+from icemesh.normalization import _compute_stats
+from icemesh.normalization import _normalize
+from icemesh.normalization import _stats_to_device
+from icemesh.normalization import _unnormalize
+from icemesh.optimizer import _build_optimizer
+from icemesh.targets import _add_training_noise
+from icemesh.targets import _next_state_from_prediction
+from icemesh.targets import _predict
+from icemesh.targets import _rollout_squared_errors
+from icemesh.targets import _velocity_step_std
+from icemesh.targets import _velocity_target_mode
 
 
 def _normalized_output_weights(args, device):
