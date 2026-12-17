@@ -5,9 +5,15 @@ title: "icemesh"
 authors:
   - family-names: Grootes
     given-names: Meiert
-    orcid: "https://orcid.org/0000-0000-0000-0000"
+    orcid: "https://orcid.org/0000-0002-5733-4795"
+  - family-names: van Lankveld
+    given-names: Thijs
+    orcid: "https://orcid.org/0009-0001-1147-4813"
+  - family-names: Top
+    given-names: Titus
+    orcid: "https://orcid.org/0009-0003-9907-9870"
 date-released: 2025-07-16
-version: "0.0.1"
+version: "0.1.0"
 repository-code: "https://github.com/IceGraphs/icemesh"
 keywords:
   - "icesheet"

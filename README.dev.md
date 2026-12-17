@@ -38,7 +38,7 @@ python -m pip install 'torch==2.8.0' --index-url https://download.pytorch.org/wh
 
 # Install icemesh and the development tools from the project root.
 python -m pip install --editable '.[dev]'
-# Use '.[dev,pyg]' for the PyG notebooks or '.[dev,docs]' to build the docs.
+# Use '.[dev,docs]' to build the docs.s
 ```
 
 Afterwards check that the install directory is present in the `PATH` environment variable.
