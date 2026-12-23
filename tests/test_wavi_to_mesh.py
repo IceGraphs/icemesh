@@ -17,7 +17,11 @@ def config():
 
 
 def compare_output(test_path: Path, gt_path: Path) -> int:
-    """Return the exit code from comparing generated and reference outputs."""
+    """Compare generated and reference outputs.
+
+    Returns:
+        The exit code of the compare.sh.
+    """
     command = ["./tests/compare.sh", test_path, gt_path]
     process = subprocess.run(command, capture_output=True)
     return process.returncode

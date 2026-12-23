@@ -1,4 +1,4 @@
-"""Methods for converting WAVI spinup (grid) datasets to torch mesh datasets."""
+"""Methods for converting WAVI spinup (grid) datasets to torch mesh."""
 
 from pathlib import Path
 import numpy as np
@@ -18,31 +18,39 @@ def _grid_to_mesh(
 ):
     """Converts regular 2D grid data into unstructured mesh data.
 
-    Performs Delaunay triangulation on the grid points and flattens all 2D fields
-    into 1D tensors suitable for GNNs. Optionally computes one-hot node-type
-    encodings for boundary-condition information.
+    Performs Delaunay triangulation on the grid points and flattens all
+    2D fields into 1D tensors suitable for GNNs. Optionally computes
+    one-hot node-type encodings for boundary-condition information.
 
     Args:
         model_config: Settings for optional node-type encodings.
         ds: WAVI snapshot with grid coordinates and velocity fields.
 
     Returns:
-        Tuple containing mesh geometry, flattened feature tensors, and optionally
-        node_type_oh if model_config.use_node_types=True.
+        Tuple containing mesh geometry, flattened feature tensors, and
+        optionally node_type_oh if model_config.use_node_types=True.
     """
     # Mesh generation
     # Create coordinate grid and flatten to list of points (N = H * W)
     x_grid, y_grid = np.meshgrid(ds["x"], ds["y"])
-    points = torch.tensor(np.vstack([x_grid.flatten(), y_grid.flatten()]).T)  # Shape: [N, 2]
+    points = torch.tensor(
+        np.vstack([x_grid.flatten(), y_grid.flatten()]).T
+    )  # Shape: [N, 2]
 
     # Perform Delaunay triangulation to define connectivity
     triangles = torch.tensor(Delaunay(points).simplices)  # Shape: [Num_Triangles, 3]
 
     # Vector field processing
     # Stack U/V components into 2D tensors -> Shape: [N, 2]
-    velocity = torch.tensor(np.vstack((ds["u"].data.flatten(), ds["v"].data.flatten())).T).float()
-    velocity_surface = torch.tensor(np.vstack((ds["us"].data.flatten(), ds["vs"].data.flatten())).T).float()
-    velocity_bed = torch.tensor(np.vstack((ds["ub"].data.flatten(), ds["vb"].data.flatten())).T).float()
+    velocity = torch.tensor(
+        np.vstack((ds["u"].data.flatten(), ds["v"].data.flatten())).T
+    ).float()
+    velocity_surface = torch.tensor(
+        np.vstack((ds["us"].data.flatten(), ds["vs"].data.flatten())).T
+    ).float()
+    velocity_bed = torch.tensor(
+        np.vstack((ds["ub"].data.flatten(), ds["vb"].data.flatten())).T
+    ).float()
 
     # Optional node-type one-hot encoding
     node_type_oh = None
@@ -55,7 +63,9 @@ def _grid_to_mesh(
         node_type_2d[:, 0] = model_config.node_type_left_no_slip
 
         node_type = torch.tensor(node_type_2d.flatten(), dtype=torch.long)
-        node_type_oh = F.one_hot(node_type, num_classes=model_config.num_node_types).float()
+        node_type_oh = F.one_hot(
+            node_type, num_classes=model_config.num_node_types
+        ).float()
 
     return (
         points,
@@ -71,18 +81,20 @@ def _triangles_to_edges(triangles: torch.Tensor) -> torch.Tensor:
     """Extract unique undirected edges from mesh triangles.
 
     Args:
-        triangles: Tensor of shape [Num_Triangles, 3] containing node indices.
+        triangles: Tensor of shape [Num_Triangles, 3] containing node
+        indices.
 
     Returns:
-        edge_index: Tensor of shape [2, Num_Edges], sorted lexicographically.
-                    Format matches PyTorch Geometric standards.
+        edge_index: Tensor of shape [2, Num_Edges], sorted
+        lexicographically. Format matches PyTorch Geometric standards.
     """
     edge_set = set()
 
     # Iterate over every triangle (i, j, k) and extract unique edges
     for tri in triangles.numpy().tolist():
         i, j, k = tri
-        # Sort node pairs (i, j) to ensure undirected uniqueness (0,1 is same as 1,0)
+        # Sort node pairs (i, j) to ensure undirected uniqueness (0,1
+        # is same as 1,0)
         edge_set.update(
             [
                 tuple(sorted((i, j))),
@@ -107,11 +119,16 @@ def _build_bundled_dataset(
     model_config: ModelConfig,
     simulation_dir: Path,
 ):
-    """Parses a directory of time-series HDF5 files into a list of PyTorch Geometric Data objects.
+    """Parses a directory of time-series HDF5 files.
 
-    Can structure data as single-step transitions or multi-step time bundles.
-    Optionally appends one-hot node-type encodings to node features. When enabled,
-    node-type channels are included in x but excluded from derivative targets y.
+    Outputs a list of PyTorch Geometric Data objects.
+
+    Can structure data as single-step transitions or multi-step time
+    bundles.
+
+    Optionally appends one-hot node-type encodings to node features.
+    When enabled, node-type channels are included in x but excluded from
+    derivative targets y.
 
     Args:
         model_config: model configuration parameters.
@@ -126,36 +143,54 @@ def _build_bundled_dataset(
     dataset = []
 
     # Sequential parsing loop
-    # First, load every file individually and build the graph snapshot for that timestamp.
-    for i in tqdm(range(timesteps), desc=f"  Parsing {simulation_dir.name[:15]}...", leave=False):
+    # First, load every file individually and build the graph snapshot
+    # for that timestamp.
+    for i in tqdm(
+        range(timesteps), desc=f"  Parsing {simulation_dir.name[:15]}...", leave=False
+    ):
         file_path = simulation_dir / wavi_filenames[i]
 
         with xr.open_dataset(file_path, engine="h5netcdf", phony_dims="access") as ds:
-            # Note that this dataset has unnamed dimensions and no coordinates.
+            # Note that this dataset has unnamed dimensions and no
+            # coordinates.
             # These should be replaced by the two 2D arrays 'x' and 'y'
-            ds = ds.rename_vars({"x": "cx", "y": "cy"})  # Coordinates cannot share names with variables.
+            ds = ds.rename_vars(
+                {"x": "cx", "y": "cy"}
+            )  # Coordinates cannot share names with variables.
             ds = ds.assign_coords({"x": ds["cx"][0, :], "y": ds["cy"][:, 0]})
             dims = [d for d in ds.dims]
             ds = ds.swap_dims({dims[0]: "y", dims[1]: "x"})
             ds = ds.drop_vars(["cx", "cy"])
 
             # Create dt field manually (constant across grid)
-            ds = ds.assign(param_dt=(("y", "x"), np.full(ds["param_gt"].shape, model_config.delta_time)))
+            ds = ds.assign(
+                param_dt=(
+                    ("y", "x"),
+                    np.full(ds["param_gt"].shape, model_config.delta_time),
+                )
+            )
 
             # Convert grid to graph nodes
-            (points, triangles, velocity, velocity_surface, velocity_bed, node_type_oh) = _grid_to_mesh(
-                model_config, ds
-            )
+            (
+                points,
+                triangles,
+                velocity,
+                velocity_surface,
+                velocity_bed,
+                node_type_oh,
+            ) = _grid_to_mesh(model_config, ds)
 
             # Build graph connectivity
             cells = triangles.long()
             edge_index = _triangles_to_edges(triangles)
 
             # Feature assembly
-            # Stack all node features into a single matrix X of shape [Num_Nodes, Num_Features]
+            # Stack all node features into a single matrix X of shape
+            # [Num_Nodes, Num_Features]
             feature_tensors = [velocity, velocity_surface, velocity_bed]
 
-            # Order the variables to add to the feature tensors (for comparison with existing code).
+            # Order the variables to add to the feature tensors (for
+            # comparison with existing code).
             # TODO(tvl) replace by iterating over all da variables (?)
             vars = [
                 "h",
@@ -182,10 +217,9 @@ def _build_bundled_dataset(
                 "param_dt",
             ]
             for v in vars:
-                feature_tensors.append(torch.tensor(ds[v].data.flatten()).float().unsqueeze(-1))
-            # for _, variable in ds.data_vars.items():
-            #     if variable.shape == ds["param_gt"].shape:
-            #         feature_tensors.append(torch.tensor(variable.data.flatten()).float().unsqueeze(-1))
+                feature_tensors.append(
+                    torch.tensor(ds[v].data.flatten()).float().unsqueeze(-1)
+                )
 
             # Add the one-hot node encoding.
             if model_config.use_node_types:
@@ -194,7 +228,8 @@ def _build_bundled_dataset(
             x = torch.cat(feature_tensors, dim=-1)
 
             # Edge attributes
-            # Calculate relative position (u_ij) and distance (norm) for edges
+            # Calculate relative position (u_ij) and distance (norm) for
+            # edges.
             u_i = points[edge_index[0]]  # source node pos
             u_j = points[edge_index[1]]  # target node pos
             u_ij = u_i - u_j  # relative vector
@@ -214,7 +249,8 @@ def _build_bundled_dataset(
             )
             dataset.append(data)
 
-    # Dataset construction loop with targets and inputs depending on history size.
+    # Dataset construction loop with targets and inputs depending on
+    # history size.
     bundled_dataset = []
 
     if model_config.history_size == 0:
@@ -229,9 +265,14 @@ def _build_bundled_dataset(
             # Calculate finite difference target
             if model_config.use_node_types:
                 C = model_config.num_node_types
-                y = ((dataset[i + 1].x[:, :-C] - dataset[i].x[:, :-C]) / model_config.delta_time).float()
+                y = (
+                    (dataset[i + 1].x[:, :-C] - dataset[i].x[:, :-C])
+                    / model_config.delta_time
+                ).float()
             else:
-                y = ((dataset[i + 1].x - dataset[i].x) / model_config.delta_time).float()
+                y = (
+                    (dataset[i + 1].x - dataset[i].x) / model_config.delta_time
+                ).float()
 
             data = dataset[i]
             data.x = x
@@ -242,7 +283,8 @@ def _build_bundled_dataset(
             data.trajectory_id = simulation_dir.name
             bundled_dataset.append(data)
 
-        # Last element has no target (cannot calculate future derivative)
+        # Last element has no target (cannot calculate future
+        # derivative)
         last = dataset[-1]
         last.x = last.x.unsqueeze(1)
         last.y = None
@@ -256,15 +298,24 @@ def _build_bundled_dataset(
         for t in range(model_config.history_size, timesteps - 1):
             # bundle past -> current: [t-k, ..., t]
             x_bundled = torch.stack(
-                [dataset[t - model_config.history_size + j].x for j in range(model_config.history_size + 1)], dim=1
+                [
+                    dataset[t - model_config.history_size + j].x
+                    for j in range(model_config.history_size + 1)
+                ],
+                dim=1,
             )  # [N, k+1, F]
 
             # keep target at time t (here: derivative at t)
             if model_config.use_node_types:
                 C = model_config.num_node_types
-                y = ((dataset[t + 1].x[:, :-C] - dataset[t].x[:, :-C]) / model_config.delta_time).float()
+                y = (
+                    (dataset[t + 1].x[:, :-C] - dataset[t].x[:, :-C])
+                    / model_config.delta_time
+                ).float()
             else:
-                y = ((dataset[t + 1].x - dataset[t].x) / model_config.delta_time).float()
+                y = (
+                    (dataset[t + 1].x - dataset[t].x) / model_config.delta_time
+                ).float()
 
             bundled_dataset.append(
                 Data(
@@ -285,16 +336,21 @@ def wavi_to_mesh(
     config: Config,
     wavi_simulation: str = "",
 ):
-    """Convert WAVI simulations to PyTorch Geometric datasets and save them.
+    """Convert WAVI simulations to PyTorch Geometric datasets.
+
+    Also save them.
 
     Args:
         config: Input and output paths and mesh dataset settings.
-        wavi_simulation: Name of one simulation, or an empty string to convert all simulations.
+        wavi_simulation: Name of one simulation, or an empty string to
+        convert all simulations.
     """
     # Get a list of valid simulation directories
     wavi_dir = config.data.root_dir / config.data.wavi_outputs_subdir
     simulations = (
-        sorted([f.name for f in wavi_dir.iterdir() if f.is_dir()]) if wavi_simulation == "" else [wavi_simulation]
+        sorted([f.name for f in wavi_dir.iterdir() if f.is_dir()])
+        if wavi_simulation == ""
+        else [wavi_simulation]
     )
     print("simulations:")
     print(simulations)
@@ -305,7 +361,11 @@ def wavi_to_mesh(
     # Main Loop with Outer Progress Bar
     for simulation in tqdm(simulations, desc="Processing Datasets", unit="sim"):
         simulation_dir = wavi_dir / simulation
-        output_filename = f"{simulation}_incl_node_enc.pt" if config.model.use_node_types else f"{simulation}.pt"
+        output_filename = (
+            f"{simulation}_incl_node_enc.pt"
+            if config.model.use_node_types
+            else f"{simulation}.pt"
+        )
         output_path = output_dir / output_filename
 
         # Skip if already processed
@@ -325,7 +385,8 @@ def read_pt_file(config: Config, mesh_filename: str):
 
     Args:
         config: Configuration containing the mesh output directory.
-        mesh_filename: File name relative to the mesh output directory, or an absolute path.
+        mesh_filename: File name relative to the mesh output directory,
+        or an absolute path.
     """
     # Load path to the saved dataset
     output_dir = config.data.root_dir / config.data.mesh_subdir
