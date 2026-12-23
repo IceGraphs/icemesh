@@ -11,10 +11,12 @@
 | (5/5) checklist                    | [![workflow cii badge](https://bestpractices.coreinfrastructure.org/projects/<replace-with-created-project-identifier>/badge)](https://bestpractices.coreinfrastructure.org/projects/<replace-with-created-project-identifier>) |
 | howfairis                          | [![fair-software badge](https://img.shields.io/badge/fair--software.eu-%E2%97%8F%20%20%E2%97%8F%20%20%E2%97%8F%20%20%E2%97%8F%20%20%E2%97%8B-yellow)](https://fair-software.eu) |
 | **Other best practices**           | &nbsp; |
-| Static analysis                    | [![workflow scq badge](https://sonarcloud.io/api/project_badges/measure?project=IceGraphs_icemesh&metric=alert_status)](https://sonarcloud.io/dashboard?id=IceGraphs_icemesh) |
-| Coverage                           | [![workflow scc badge](https://sonarcloud.io/api/project_badges/measure?project=IceGraphs_icemesh&metric=coverage)](https://sonarcloud.io/dashboard?id=IceGraphs_icemesh) || Documentation                      | [![Documentation Status](https://readthedocs.org/projects/icemesh/badge/?version=latest)](https://icemesh.readthedocs.io/en/latest/?badge=latest) || **GitHub Actions**                 | &nbsp; |
+| Documentation                      | [![Documentation Status](https://readthedocs.org/projects/icemesh/badge/?version=latest)](https://icemesh.readthedocs.io/en/latest/?badge=latest) |
+| **GitHub Actions**                 | &nbsp; |
 | Build                              | [![build](https://github.com/IceGraphs/icemesh/actions/workflows/build.yml/badge.svg)](https://github.com/IceGraphs/icemesh/actions/workflows/build.yml) |
-| Citation data consistency          | [![cffconvert](https://github.com/IceGraphs/icemesh/actions/workflows/cffconvert.yml/badge.svg)](https://github.com/IceGraphs/icemesh/actions/workflows/cffconvert.yml) || SonarCloud                         | [![sonarcloud](https://github.com/IceGraphs/icemesh/actions/workflows/sonarcloud.yml/badge.svg)](https://github.com/IceGraphs/icemesh/actions/workflows/sonarcloud.yml) |## How to use icemesh
+| Citation data consistency          | [![cffconvert](https://github.com/IceGraphs/icemesh/actions/workflows/cffconvert.yml/badge.svg)](https://github.com/IceGraphs/icemesh/actions/workflows/cffconvert.yml) |
+
+## How to use icemesh
 
 Meshgraphnet based icesheet modelling
 
