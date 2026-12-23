@@ -34,7 +34,6 @@ dependencies = [
     "pydantic",
     "pyyaml",
     "scipy",
-    "seaborn",
     "torch==2.8.0",
     "torch-geometric",
     "tqdm",
